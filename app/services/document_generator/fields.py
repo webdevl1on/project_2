@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Protocol
 
 TRANSFORMS = {"upper": str.upper, "lower": str.lower, "trim": str.strip}
@@ -13,6 +14,7 @@ class Field:
     description: str
     type: str = "text"
     transforms: tuple[str, ...] = ()
+    formats: Mapping[str, dict] = dataclass_field(default_factory=dict, hash=False)
 
 
 class FieldRegistry:
@@ -24,6 +26,9 @@ class FieldRegistry:
             if set(field.transforms).difference(TRANSFORMS):
                 raise ValueError(f"Unknown transformation for {field.code!r}")
             self._fields[field.code] = field
+
+    def __iter__(self):
+        return iter(self._fields.values())
 
     def get(self, code: str) -> Field | None:
         return self._fields.get(code)

@@ -1,0 +1,93 @@
+{% extends 'layouts/base.html' %}
+{% from 'components/ui.html' import page_header %}
+{% block title %}Конструктор полів DOCX{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/document_designer.css">{% endblock %}
+{% block content %}
+<div id="designer">
+{% call page_header('Конструктор полів DOCX','Налаштуйте поля Word і перевірте, як виглядатимуть підставлені значення.') %}
+<button id="choose" class="btn btn-primary">Відкрити DOCX</button>
+<input type="file" hidden id="upload" accept=".docx">
+{% endcall %}
+<div id="message" role="alert" class="alert alert-danger" hidden></div>
+<div id="loading" role="status" hidden>Опрацювання документа…</div>
+<section class="dg-start" id="intro">
+ <div class="dg-lead">
+  <span class="dg-small">Шаблони Word</span>
+  <h2>Підготуйте документ</h2>
+  <ol>
+   <li>У Word відкрийте вкладку «Розробник» і вставте елементи керування зі звичайним текстом у місцях підстановки.</li>
+   <li>Відкрийте файл тут. Для кожного місця виберіть учасника, поле й потрібну форму. Теги створяться автоматично.</li>
+   <li>Завантажте шаблон для повторного використання або документ із тестовими значеннями.</li>
+  </ol>
+  <p class="dg-muted">Використовуйте довірені DOCX до 10 МіБ без зовнішніх посилань і вкладень. Застосунок не зберігає файли після обробки.</p>
+ </div>
+ <div class="dg-example">
+  <div class="dg-sheet" aria-hidden="true">
+    <span>Кому</span><mark>командирові першої роти</mark><br><mark>Олегові КОВАЛЕВІ</mark>
+    <div class="dg-lines"></div>
+    <span>Підпис</span><mark>Іван ПЕТРЕНКО</mark>
+  </div>
+  <button id="sample" class="btn btn-outline-primary">Спробувати на прикладі</button>
+  <a href="/admin/document-designer/example">Завантажити приклад DOCX</a>
+ </div>
+</section>
+<div id="studio" hidden>
+ <div class="dg-bar">
+  <div><strong id="filename"></strong><div id="progress" class="dg-muted" role="status"></div></div>
+  <div class="dg-actions">
+    <button id="template" class="btn btn-outline-primary">Завантажити шаблон</button>
+    <button id="test" class="btn btn-primary">Тестовий документ</button>
+  </div>
+ </div>
+ <div class="dg-columns">
+  <section class="dg-pane">
+   <h2>Поля документа</h2>
+   <input id="search" class="form-control" type="search" aria-label="Пошук полів" placeholder="Знайти поле, учасника чи фрагмент…">
+   <div id="slots" aria-label="Місця підстановки"></div>
+  </section>
+  <section class="dg-pane" id="editor">
+   <h2 id="heading">Налаштування поля</h2>
+   <p class="dg-muted" id="warning"></p>
+   <form id="settings" autocomplete="off">
+    <fieldset id="controls">
+     <div class="dg-pair">
+      <label>Учасник<select id="role" class="form-select"></select></label>
+      <label>Поле<select id="field" class="form-select"></select></label>
+     </div>
+     <label id="custom-wrap" hidden>Назва нового учасника<input class="form-control" maxlength="22" id="custom" placeholder="Наприклад, Свідок 1"></label>
+     <label id="format-wrap">Варіант запису<select class="form-select" id="format"></select></label>
+     <div class="dg-pair">
+      <label id="case-wrap">Відмінок<select class="form-select" id="case"></select></label>
+      <label id="register-wrap">Регістр<select class="form-select" id="register"></select></label>
+     </div>
+     <div class="dg-preview">
+      <span class="dg-small">Попередній перегляд</span>
+      <output id="preview" aria-live="polite"></output>
+     </div>
+     <details id="inputs">
+      <summary>Значення для перевірки</summary>
+      <p class="dg-muted">Спільні для однакових форм цього учасника. Довільний текст вводиться окремо для кожного місця.</p>
+      <div id="sources"></div>
+      <button type="button" id="restore" class="btn btn-sm btn-outline-secondary">Скинути значення поля</button>
+     </details>
+     <div class="dg-actions">
+      <button type="button" class="btn btn-outline-secondary" id="cancel">Скасувати</button>
+      <button type="submit" class="btn btn-primary" id="apply">Застосувати</button>
+     </div>
+    </fieldset>
+   </form>
+  </section>
+ </div>
+ <section class="dg-bar">
+   <div><strong>Дані тестового документа</strong>
+   <p class="dg-muted">Вибір діє на весь документ. Власні значення мають пріоритет і не записуються в шаблон. Непризначені місця залишаються без змін.</p></div>
+   <select class="form-select" id="mode" aria-label="Дані тестового документа">
+    <option value="demo">Приклади й мої значення</option>
+    <option value="manual">Лише мої значення</option>
+   </select>
+ </section>
+</div>
+</div>
+<script id="designer-options" type="application/json">{{ options|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="/static/js/document_designer.js"></script>{% endblock %}

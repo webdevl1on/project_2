@@ -93,15 +93,15 @@ class Package:
         ) as exc:
             raise InvalidTemplate("Cannot read DOCX") from exc
 
-    def controls(self) -> Iterator[tuple[Control, ET._Element]]:
+    def controls(self, *, include_untagged: bool = False) -> Iterator[tuple[Control, ET._Element]]:
         for part, root in self.roots.items():
             for index, sdt in enumerate(root.iter(W + "sdt"), 1):
                 props = sdt.find(W + "sdtPr")
                 if props is None:
                     continue
                 tag = props.find(W + "tag")
-                if tag is not None:
-                    code = tag.get(W + "val", "")
+                if tag is not None or include_untagged:
+                    code = tag.get(W + "val", "") if tag is not None else ""
                     yield Control(code, part, index, _supported(sdt, props)), sdt
 
     def save(self, changed: set[str]) -> bytes:

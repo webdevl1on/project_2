@@ -12,6 +12,12 @@
 - Master зі свіжою MFA змінює режим у `/admin/backups` («Зберігання повних копій»); Admin бачить лише підсумок і прогноз видалення. Деталі — [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md#розклад-перезапуск-і-місце).
 - Перевірено в Linux: `python -m pytest tests/` на SQLite — 1454 passed, 132 skipped (разом із Document Generator 1.0); нові `tests/test_backup_retention.py` і HTTP-тест у `tests/test_backup_http.py`; JS-тести пройшли. Не перевірено: PostgreSQL-тести (`tests/postgresql/test_backups.py` оновлено під нову поведінку), видалення під реальними NTFS ACL на Windows, стилізований вигляд панелі (вміст і JS перевірено в Chromium без CDN-стилів).
 
+## Document Generator 1.1
+
+Для Admin у розділі «Адміністрування → Шаблони Word» доступний [конструктор полів](DOCUMENTS.md#document-generator-11). Він підтримує пошук за контекстом, незалежні налаштування кожного місця, учасників, відмінки, формати ПІБ та дат, перегляд і повторне відкриття шаблону. Дані для перевірки вводяться вручну або беруться із синтетичних прикладів. Підключення даних анкет і централізованого сховища шаблонів залишається окремим завданням.
+
+Покриття — [перетворення та DOCX](../tests/test_document_designer.py), [HTTP і доступ](../tests/test_document_designer_http.py), [браузерний сценарій](../tests/browser/document_designer.cjs). Вигляд сторінок у Microsoft Word не перевірявся.
+
 ## Document Generator 1.0
 
 [Ядро DOCX](../app/services/document_generator/) знаходить текстові Content Controls, перевіряє реєстр і перетворення, застосовує ручні значення та повертає новий документ або помилки за входженнями. [Контракт і приклад](DOCUMENTS.md#document-generator-10). Обробники конкретних рапортів, історичні дані, генерація таблиць, зображень, умовних блоків і вебінтерфейс залишаються поза цією версією.
