@@ -157,8 +157,9 @@ class BackupEngine:
         if self.config.alert_command:
             try:subprocess.run(list(self.config.alert_command),input=canonical(alert),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=15,check=True)
             except (OSError,subprocess.SubprocessError):self.store.event('notification','FAILED',code='BACKUP_NOTIFICATION_FAILED')
-    def prune(self):
-        raise ValueError('BACKUP_AUTOMATIC_RETENTION_DISABLED')
+    def prune(self,*,actor=None):
+        from .retention import apply
+        return apply(self,actor=actor)
     def run_once(self):
         from .worker import run_once
         return run_once(self)

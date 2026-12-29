@@ -161,7 +161,8 @@ def test_retention_does_not_remove_good_older_copy_if_newer_is_damaged(prepared,
     changed=bytearray(new.read_bytes());changed[-25]^=1;new.write_bytes(changed)
     from datetime import timedelta
     monkeypatch.setattr(module,'now',lambda:datetime.now(UTC)+timedelta(days=100))
-    with pytest.raises(ValueError,match='AUTOMATIC_RETENTION_DISABLED'):backup.prune()
+    # Copies without a successful drill are never a basis for rotation: nothing is deleted.
+    assert backup.prune()=={'deleted':0,'size':0}
     assert old.exists() and backup.verify(rows[0]['id'])['id']==rows[0]['id']
 
 

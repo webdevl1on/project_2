@@ -1,4 +1,4 @@
-"""Durable serial maintenance jobs: one retry, no permanent-artifact deletion."""
+"""Durable serial maintenance jobs: one retry; old copies are rotated only after a checked new one."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
@@ -97,6 +97,10 @@ def run_once(backup):
                 job['authorized_at']=job.get('authorized_at') or stamp();backup.store.save('jobs',job)
             result=perform(backup,job);job.update(state='SUCCESS',result=result,completed_at=stamp())
             backup.store.event('job','SUCCESS',actor=job['actor_user_id'],identity=job.get('backup_id'),details={'attempt':job['attempts'],'operation':job['operation']})
+            if job['operation']=='create':
+                # Rotation never fails the backup itself; a failure is journaled and alerted.
+                try:backup.prune()
+                except Exception:backup.alert('BACKUP_RETENTION_FAILED')
         except Exception as error:
             code=str(error) if isinstance(error,ValueError) and str(error).startswith(('BACKUP_','EMERGENCY_','USB_','STORAGE_')) else 'BACKUP_JOB_FAILED'
             retry=job['attempts']<2 and code!='BACKUP_AUTHORIZATION_EXPIRED'

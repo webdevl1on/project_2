@@ -42,6 +42,7 @@ def status(db,user_id,*,watched_ids=()):
         for key in ('last_failure', 'last_drill'):
             result[key] = public_event(result[key])
         with_kyiv(result, 'next_at')
+        result['retention'] = retention_status(engine, user, result)
         result['can_export']=False
         if engine.config.emergency_root:
             try:
@@ -50,6 +51,30 @@ def status(db,user_id,*,watched_ids=()):
             except PermissionError:pass
         return result
     except (ValueError,TypeError,KeyError,OSError):return {'configured':False,'can_run':False,'backups':[],'jobs':[],'active_jobs':[],'events':[],'last_full':None,'emergency':None,'last_usb':None,'message':'Налаштуйте захищений worker, ключі та конфігурацію резервування на сервері.'}
+
+def retention_status(engine, user, result):
+    from .retention import load_policy, plan, DEFAULTS, BOUNDS
+    last = next((event for event in reversed(result['events']) if event['operation'] == 'retention'), None)
+    data = {'can_manage': user.role == 'master', 'bounds': BOUNDS, 'last': last}
+    try:
+        policy = load_policy(engine)
+        _, delete = plan(engine.store.records('catalog'), engine.store.records('jobs'), policy)
+        data.update(policy={name: policy[name] for name in DEFAULTS}, valid=True,
+                    updated_at=policy['updated_at'], updated_by_user_id=policy['updated_by_user_id'],
+                    pending={'count': len(delete), 'size': sum(record.get('size') or 0 for record in delete)})
+    except (ValueError, TypeError, KeyError, OSError):
+        data.update(policy=None, valid=False, updated_at=None, updated_by_user_id=None, pending=None)
+    return with_kyiv(data, 'updated_at')
+
+def set_retention(db, user_id, policy):
+    """Master-only with fresh MFA: changes how many old full copies the worker keeps."""
+    user = accounts.authorize(db, user_id, ('master',))
+    fresh(db, user)
+    from .retention import save_policy, DEFAULTS
+    engine = backend(db)
+    saved = save_policy(engine, policy, user.id)
+    return with_kyiv({'policy': {name: saved[name] for name in DEFAULTS}, 'updated_at': saved['updated_at'],
+                      'updated_by_user_id': saved['updated_by_user_id']}, 'updated_at')
 
 def enqueue(db,user_id,operation,identity=None,*,details=None):
     user=authorize(db,user_id,critical=True);engine=backend(db)

@@ -1,0 +1,132 @@
+"""Rotation hourly -> daily -> weekly on synthetic catalog records; no real backups or personal data."""
+from datetime import datetime, timedelta, UTC
+from types import SimpleNamespace
+import json
+import uuid
+
+import pytest
+
+from app.services.backups import retention
+from app.services.backups.crypto import Keyring
+from app.services.backups.store import Store
+from tests.test_backups import backup_config
+
+AT = datetime(2026, 12, 29, 12, 30, tzinfo=UTC)  # Tuesday
+POLICY = dict(retention.DEFAULTS)
+
+
+def row(age, schedule='hourly', good=True, **extra):
+    return {'id': uuid.uuid4().hex, 'snapshot_at': (AT - age).isoformat(), 'schedule': schedule, 'kind': 'full',
+            'integrity': 'VERIFIED', 'drill': 'SUCCESS' if good else 'NOT_RUN', 'size': 10, **extra}
+
+
+def history(days=200):
+    rows = [row(timedelta(minutes=10))]
+    rows += [row(timedelta(hours=h)) for h in range(1, 24 * days)]
+    rows += [row(timedelta(days=d, hours=10, minutes=30), 'daily') for d in range(days)]
+    return rows
+
+
+def test_policy_keeps_48_hours_7_days_and_last_daily_of_each_week_for_26_weeks():
+    rows = history()
+    keep, delete = retention.plan(rows, [], POLICY, AT)
+    kept = [r for r in rows if r['id'] in keep]
+    assert all(AT - datetime.fromisoformat(r['snapshot_at']) < timedelta(hours=48) for r in kept if r['schedule'] == 'hourly' and r is not rows[0])
+    hourly = [r for r in kept if r['schedule'] == 'hourly']
+    assert len(hourly) == 48
+    daily = [datetime.fromisoformat(r['snapshot_at']) for r in kept if r['schedule'] == 'daily']
+    recent = [d for d in daily if AT - d < timedelta(days=7)]
+    assert len(recent) == 7
+    older = sorted(d for d in daily if AT - d >= timedelta(days=7))
+    # One copy per Kyiv ISO week, the last daily of that week (Sunday), within 26 weeks.
+    weeks = [d.astimezone(retention.KYIV).isocalendar()[:2] for d in older]
+    assert len(weeks) == len(set(weeks)) and all(AT - d < timedelta(weeks=26) for d in older)
+    assert all(d.astimezone(retention.KYIV).isoweekday() == 7 for d in older)
+    assert 24 <= len(older) <= 26
+    assert len(keep) + len(delete) == len(rows)
+
+
+def test_disabled_policy_and_unhealthy_chain_delete_nothing():
+    rows = history(30)
+    assert retention.plan(rows, [], {**POLICY, 'enabled': False}, AT)[1] == []
+    stale = [r for r in rows if AT - datetime.fromisoformat(r['snapshot_at']) > timedelta(hours=49)]
+    assert retention.plan(stale, [], POLICY, AT)[1] == []
+    unchecked = [{**r, 'drill': 'FAILED'} for r in rows]
+    assert retention.plan(unchecked, [], POLICY, AT)[1] == []
+
+
+def test_newest_checked_copy_and_active_jobs_are_protected():
+    newest = row(timedelta(hours=1))
+    broken = row(timedelta(minutes=5), good=False)
+    old = row(timedelta(days=300), 'daily')
+    busy = row(timedelta(days=400), 'daily')
+    keep, delete = retention.plan([newest, broken, old, busy], [{'state': 'RUNNING', 'backup_id': busy['id']}], POLICY, AT)
+    assert {newest['id'], broken['id'], busy['id']} <= keep and [r['id'] for r in delete] == [old['id']]
+
+
+def test_week_without_daily_keeps_its_latest_checked_copy():
+    fresh = row(timedelta(hours=1))
+    lonely = row(timedelta(days=20), 'manual')
+    earlier = row(timedelta(days=21, hours=1), 'manual')
+    same_week = datetime.fromisoformat(lonely['snapshot_at']).astimezone(retention.KYIV).isocalendar()[:2] \
+        == datetime.fromisoformat(earlier['snapshot_at']).astimezone(retention.KYIV).isocalendar()[:2]
+    keep, _ = retention.plan([fresh, lonely, earlier], [], POLICY, AT)
+    assert lonely['id'] in keep and (earlier['id'] not in keep) == same_week
+
+
+@pytest.mark.parametrize('change', [{'hourly_hours': 23}, {'daily_days': 0}, {'weekly_weeks': 521},
+                                    {'enabled': 'yes'}, {'hourly_hours': 48.0}, {'extra': 1}])
+def test_policy_bounds(change):
+    with pytest.raises(ValueError, match='RETENTION_INVALID'):
+        retention.validate({**POLICY, **change})
+
+
+@pytest.fixture
+def engine(backup_config, monkeypatch):
+    c, _ = backup_config
+    ring = Keyring(c.key_file)
+    store = Store(c, ring)
+    store.initialize()
+    c.secrets.mkdir(exist_ok=True)
+    backup = SimpleNamespace(config=c, ring=ring, store=store,
+                             locations=lambda identity: (c.root / (identity + '.p2b'), c.secrets / (identity + '.p2s')))
+    monkeypatch.setattr(retention, 'now', lambda: AT)
+    return backup
+
+
+def add(backup, record):
+    backup.store.save('catalog', record)
+    archive, capsule = backup.locations(record['id'])
+    archive.write_bytes(b'x' * record['size'])
+    capsule.write_bytes(b'y')
+
+
+def test_apply_removes_archive_capsule_and_catalog_and_journals(engine):
+    keep = row(timedelta(hours=1))
+    old = row(timedelta(days=400), 'daily')
+    for record in (keep, old):
+        add(engine, record)
+    assert retention.apply(engine) == {'deleted': 1, 'size': 10}
+    ids = {r['id'] for r in engine.store.records('catalog')}
+    assert ids == {keep['id']}
+    assert not any(p.exists() for p in engine.locations(old['id'])) and all(p.exists() for p in engine.locations(keep['id']))
+    event = engine.store.events()[-1]
+    assert event['operation'] == 'retention' and event['result'] == 'SUCCESS' and event['details']['removed'] == [old['id']]
+    assert retention.apply(engine) == {'deleted': 0, 'size': 0}
+
+
+def test_saved_policy_is_signed_and_tampering_stops_deletion(engine):
+    saved = retention.save_policy(engine, {**POLICY, 'daily_days': 10}, 7)
+    assert saved['daily_days'] == 10 and saved['updated_by_user_id'] == 7
+    assert engine.store.events()[-1]['operation'] == 'retention_policy'
+    old = row(timedelta(days=400), 'daily')
+    add(engine, row(timedelta(hours=1)))
+    add(engine, old)
+    path = engine.config.root / retention.FILENAME
+    content = json.loads(path.read_text())
+    content['data']['enabled'] = False
+    path.write_text(json.dumps(content))
+    with pytest.raises(ValueError, match='RETENTION_FAILED'):
+        retention.apply(engine)
+    assert all(p.exists() for p in engine.locations(old['id']))
+    assert engine.store.events()[-1]['result'] == 'FAILED'

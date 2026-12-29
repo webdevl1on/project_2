@@ -21,6 +21,7 @@
           <li>Читабельна копія даних в Excel формується щодня о 18:00 за Києвом. Для позачергового формування натисніть «Створити нову версію Excel».</li>
           <li>Для запису найсвіжіших даних створіть нову версію Excel і дочекайтеся «Готово». Вставте флешку P2-EMERGENCY у сервер. Натисніть «Створити аварійний архів на USB», виберіть носій і натисніть «Підтвердити копіювання». Дочекайтеся «Готово» та безпечно вийміть флешку.</li>
           <li>На USB копіюється остання готова версія Excel. Щоб сформувати нову версію, використовуйте кнопку Excel.</li>
+          <li>Старі повні копії видаляються автоматично за правилами розділу «Зберігання повних копій». Змінювати їх може лише Master.</li>
         </ol>
       </details>
 
@@ -80,6 +81,36 @@
         <dl class="row" data-storage-statistics></dl>
         <button type="button" class="btn btn-outline-secondary align-self-start" data-storage-refresh hidden>Оновити вимірювання worker</button>
         <p data-job-notice="statistics" class="alert alert-warning mt-2 mb-0" role="status" hidden></p>
+      </section>
+
+      <section class="card card-body my-3" data-retention-section>
+        <h2 class="h5">Зберігання повних копій</h2>
+        <p class="small">Після кожної нової перевіреної копії worker видаляє застарілі. Остання копія з успішним тестовим відновленням і копії в роботі не видаляються. Зовнішня репліка та Excel не змінюються.</p>
+        <dl class="row" data-retention-summary></dl>
+        <form data-retention-form class="row g-2 align-items-end" hidden>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="retention-enabled" name="enabled" data-retention-enabled>
+              <label class="form-check-label" for="retention-enabled">Автоматично видаляти застарілі копії</label>
+            </div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="retention-hourly">Щогодинні, годин</label>
+            <input class="form-control" type="number" id="retention-hourly" name="hourly_hours" data-retention-field="hourly_hours" required>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="retention-daily">Щоденні, днів</label>
+            <input class="form-control" type="number" id="retention-daily" name="daily_days" data-retention-field="daily_days" required>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="retention-weekly">Щотижневі (остання копія тижня), тижнів</label>
+            <input class="form-control" type="number" id="retention-weekly" name="weekly_weeks" data-retention-field="weekly_weeks" required>
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-primary" data-retention-save>Зберегти налаштування</button>
+          </div>
+        </form>
+        <p data-job-notice="retention" class="alert alert-warning mt-2 mb-0" role="status" hidden></p>
       </section>
     </div>
     <div class="tab-pane" id="backup-tabs-copies" role="tabpanel" aria-labelledby="backup-tabs-copies-tab" tabindex="0">

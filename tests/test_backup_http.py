@@ -14,7 +14,7 @@ from types import SimpleNamespace
 @pytest.fixture
 def backup_web(acl_store,backup_config,monkeypatch):
     db,ids,factory=acl_store;c,_=backup_config;store=Store(c,Keyring(c.key_file))
-    backend=SimpleNamespace(store=store,config=c,initialize=lambda:store.initialize())
+    backend=SimpleNamespace(store=store,config=c,ring=store.ring,initialize=lambda:store.initialize())
     monkeypatch.setattr(commands,'backend',lambda db:backend)
     previous=dict(app.dependency_overrides)
     def override():
@@ -174,3 +174,28 @@ def test_panel_projects_usb_success_event_before_job_is_finalized(backup_web, mo
     assert data['last_usb']['excel_at_kyiv'] == '01.07.2026 18:05'
     assert data['last_usb']['files'] == 0 and data['last_usb']['label'] is None
     assert data['last_usb']['outdated'] is False
+
+
+def test_retention_settings_are_master_only_with_fresh_mfa_and_validated(backup_web):
+    client,store,ids,factory=backup_web
+    body={'enabled':True,'hourly_hours':48,'daily_days':7,'weekly_weeks':26}
+    headers=sign_in(client,'admin')
+    status=client.get('/admin/backups/data').json()['retention']
+    assert status['valid'] and not status['can_manage'] and status['policy']==body
+    assert client.post('/admin/backups/retention',headers=headers,json=body).status_code==403
+    headers=sign_in(client,'master')
+    assert client.get('/admin/backups/data').json()['retention']['can_manage']
+    assert client.post('/admin/backups/retention',json=body).status_code==403
+    assert client.post('/admin/backups/retention',headers=headers,json={**body,'hourly_hours':1}).status_code==422
+    saved=client.post('/admin/backups/retention',headers=headers,json={**body,'weekly_weeks':30})
+    assert saved.status_code==200,saved.text
+    assert saved.json()['policy']['weekly_weeks']==30 and saved.json()['updated_by_user_id']==ids['master']
+    status=client.get('/admin/backups/data').json()['retention']
+    assert status['policy']['weekly_weeks']==30 and status['updated_by_user_id']==ids['master']
+    assert any(e['operation']=='retention_policy' and e['actor_user_id']==ids['master'] for e in store.events())
+    from app.models import UserSession
+    from sqlalchemy import select
+    from datetime import timedelta
+    with factory() as db:
+        session=db.scalar(select(UserSession).where(UserSession.user_id==ids['master']));session.created_at-=timedelta(minutes=10);session.mfa_verified_at-=timedelta(minutes=6);db.commit()
+    assert client.post('/admin/backups/retention',headers=headers,json=body).status_code==403

@@ -22,6 +22,7 @@
     EMERGENCY_QUOTA_EXCEEDED: 'Досягнуто ліміту місця для аварійного архіву.',
     MFA_REAUTH_REQUIRED: 'Підтвердьте особу в діалозі. Потім натисніть кнопку операції ще раз.',
     BACKUP_JOB_FAILED: 'Не вдалося завершити завдання. Перевірте журнал резервування.',
+    BACKUP_RETENTION_FAILED: 'Не вдалося видалити застарілі копії. Перевірте дозволи NTFS і журнал резервування.',
   };
   const expired = 'Прострочено — worker не підхопив завдання за 5 хв (перевірте, що завдання Project2-Backup увімкнене)';
   const errorText = code => Object.hasOwn(errors, code) ? errors[code] : code;
@@ -219,6 +220,43 @@
     node.replaceChildren(...fields.flatMap(([label, value]) => [el('dt', label, 'col-sm-5'), el('dd', value, 'col-sm-7')]));
   }
 
+  const retentionForm = get('[data-retention-form]');
+  let retentionSignature;
+  let retentionDirty = false;
+
+  function renderRetention() {
+    const r = state.retention;
+    const node = get('[data-retention-summary]');
+    if (!r) {
+      node.replaceChildren(el('dd', 'Налаштування недоступні.'));
+      retentionForm.hidden = true;
+      return;
+    }
+    const p = r.policy;
+    const last = r.last;
+    const fields = r.valid ? [
+      ['Режим', p.enabled ? 'Автоматичне видалення увімкнено' : 'Вимкнено — копії накопичуються'],
+      ['Щогодинні', p.hourly_hours + ' год'], ['Щоденні', p.daily_days + ' дн.'],
+      ['Щотижневі (остання копія тижня)', p.weekly_weeks + ' тиж.'],
+      ['Буде видалено під час наступної очистки', r.pending ? r.pending.count + ' копій · ' + size(r.pending.size) : '—'],
+      ['Остання очистка', last ? last.at_kyiv + ' · ' + (labels[last.result] || last.result) +
+        (last.details?.files != null ? ' · видалено ' + last.details.files + ' копій · ' + size(last.details.size) : '') : 'Ще не виконувалася'],
+      ['Змінено', r.updated_at_kyiv ? r.updated_at_kyiv + (r.updated_by_user_id ? ' · Користувач ID ' + r.updated_by_user_id : '') : 'Типові налаштування'],
+    ] : [['Режим', 'Файл налаштувань пошкоджено — видалення зупинено. Збережіть налаштування повторно.']];
+    node.replaceChildren(...fields.flatMap(([label, value]) => [el('dt', label, 'col-sm-5'), el('dd', value, 'col-sm-7')]));
+    retentionForm.hidden = !r.can_manage;
+    const signature = JSON.stringify([r.policy, r.bounds]);
+    if (!r.can_manage || retentionDirty || signature === retentionSignature) return;
+    retentionSignature = signature;
+    const policy = r.policy || {enabled: true, hourly_hours: 48, daily_days: 7, weekly_weeks: 26};
+    get('[data-retention-enabled]').checked = policy.enabled;
+    for (const input of retentionForm.querySelectorAll('[data-retention-field]')) {
+      const name = input.dataset.retentionField;
+      [input.min, input.max] = r.bounds[name];
+      input.value = policy[name];
+    }
+  }
+
   function render() {
     const active = state.active_jobs || [];
     const latest = new Map([...state.jobs, ...(state.watched_jobs || []), ...active].map(job => [job.id, job]));
@@ -232,6 +270,7 @@
     renderSummary();
     renderBackups();
     renderStatistics();
+    renderRetention();
     const busy = type => submitting.has(type) || active.some(job => job.operation === type);
     function setButton(button, type) {
       button.dataset.label ||= button.textContent;
@@ -308,6 +347,31 @@
   root.addEventListener('project2:mfa-confirmed', () => {
     if (mfaAction) setNotice(mfaAction, root.dataset.mfaReauthConfirmed);
     mfaAction = null;
+  });
+  retentionForm.addEventListener('input', () => { retentionDirty = true; });
+  retentionForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!retentionForm.reportValidity() || submitting.has('retention')) return;
+    const body = {enabled: get('[data-retention-enabled]').checked};
+    for (const input of retentionForm.querySelectorAll('[data-retention-field]')) body[input.dataset.retentionField] = Number(input.value);
+    const button = get('[data-retention-save]');
+    submitting.add('retention');
+    button.disabled = true;
+    setNotice('retention');
+    try {
+      await request('/admin/backups/retention', body);
+      retentionDirty = false;
+      retentionSignature = null;
+      message.textContent = 'Налаштування зберігання збережено. Застосуються після наступної резервної копії.';
+      revision++;
+      await load();
+    } catch (error) {
+      if (error.mfa) mfaAction = 'retention';
+      setNotice('retention', error.message);
+    } finally {
+      submitting.delete('retention');
+      button.disabled = false;
+    }
   });
   get('[data-backup-create]').addEventListener('click', () => run('create', '/create'));
   get('[data-backup-refresh]').addEventListener('click', load);
