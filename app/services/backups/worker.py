@@ -101,6 +101,10 @@ def run_once(backup):
                 # Rotation never fails the backup itself; a failure is journaled and alerted.
                 try:backup.prune()
                 except Exception:backup.alert('BACKUP_RETENTION_FAILED')
+            if job['operation']=='emergency':
+                from .retention import apply_excel
+                try:apply_excel(backup)
+                except Exception:backup.alert('EMERGENCY_RETENTION_FAILED')
         except Exception as error:
             code=str(error) if isinstance(error,ValueError) and str(error).startswith(('BACKUP_','EMERGENCY_','USB_','STORAGE_')) else 'BACKUP_JOB_FAILED'
             retry=job['attempts']<2 and code!='BACKUP_AUTHORIZATION_EXPIRED'

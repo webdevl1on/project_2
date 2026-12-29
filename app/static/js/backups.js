@@ -23,6 +23,7 @@
     MFA_REAUTH_REQUIRED: 'Підтвердьте особу в діалозі. Потім натисніть кнопку операції ще раз.',
     BACKUP_JOB_FAILED: 'Не вдалося завершити завдання. Перевірте журнал резервування.',
     BACKUP_RETENTION_FAILED: 'Не вдалося видалити застарілі копії. Перевірте дозволи NTFS і журнал резервування.',
+    EMERGENCY_RETENTION_FAILED: 'Не вдалося видалити застарілі версії Excel. Перевірте дозволи NTFS і журнал резервування.',
   };
   const expired = 'Прострочено — worker не підхопив завдання за 5 хв (перевірте, що завдання Project2-Backup увімкнене)';
   const errorText = code => Object.hasOwn(errors, code) ? errors[code] : code;
@@ -224,6 +225,9 @@
   let retentionSignature;
   let retentionDirty = false;
 
+  const cleanup = (event, noun) => event ? event.at_kyiv + ' · ' + (labels[event.result] || event.result) +
+    (event.details?.files != null ? ` · видалено ${event.details.files} ${noun} · ${size(event.details.size)}` : '') : 'Ще не виконувалася';
+
   function renderRetention() {
     const r = state.retention;
     const node = get('[data-retention-summary]');
@@ -239,8 +243,11 @@
       ['Щогодинні', p.hourly_hours + ' год'], ['Щоденні', p.daily_days + ' дн.'],
       ['Щотижневі (остання копія тижня)', p.weekly_weeks + ' тиж.'],
       ['Буде видалено під час наступної очистки', r.pending ? r.pending.count + ' копій · ' + size(r.pending.size) : '—'],
-      ['Остання очистка', last ? last.at_kyiv + ' · ' + (labels[last.result] || last.result) +
-        (last.details?.files != null ? ' · видалено ' + last.details.files + ' копій · ' + size(last.details.size) : '') : 'Ще не виконувалася'],
+      ['Остання очистка копій', cleanup(last, 'копій')],
+      ['Excel', r.excel_configured ? `усі версії ${p.excel_daily_days} дн., далі остання версія тижня ` +
+        (p.excel_weekly_weeks ? p.excel_weekly_weeks + ' тиж.' : 'без обмеження') : 'Аварійний архів не налаштовано'],
+      ['Excel: буде видалено', r.pending_excel ? r.pending_excel.count + ' версій · ' + size(r.pending_excel.size) : '—'],
+      ['Остання очистка Excel', cleanup(r.last_excel, 'версій')],
       ['Змінено', r.updated_at_kyiv ? r.updated_at_kyiv + (r.updated_by_user_id ? ' · Користувач ID ' + r.updated_by_user_id : '') : 'Типові налаштування'],
     ] : [['Режим', 'Файл налаштувань пошкоджено — видалення зупинено. Збережіть налаштування повторно.']];
     node.replaceChildren(...fields.flatMap(([label, value]) => [el('dt', label, 'col-sm-5'), el('dd', value, 'col-sm-7')]));
@@ -248,7 +255,7 @@
     const signature = JSON.stringify([r.policy, r.bounds]);
     if (!r.can_manage || retentionDirty || signature === retentionSignature) return;
     retentionSignature = signature;
-    const policy = r.policy || {enabled: true, hourly_hours: 48, daily_days: 7, weekly_weeks: 26};
+    const policy = r.policy || {enabled: true, hourly_hours: 48, daily_days: 7, weekly_weeks: 26, excel_daily_days: 7, excel_weekly_weeks: 0};
     get('[data-retention-enabled]').checked = policy.enabled;
     for (const input of retentionForm.querySelectorAll('[data-retention-field]')) {
       const name = input.dataset.retentionField;

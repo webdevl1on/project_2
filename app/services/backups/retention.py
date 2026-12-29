@@ -1,4 +1,4 @@
-"""Automatic rotation of full backups: hourly -> daily -> weekly, Master-managed policy.
+"""Automatic rotation of full backups (hourly -> daily -> weekly) and Excel versions, Master-managed policy.
 
 The policy is a signed file next to the catalog. Deletion runs only in the worker, right after a
 new copy passed integrity and drill checks, and never removes the newest checked copy, copies
@@ -6,13 +6,18 @@ used by queued/running jobs or anything on the external replica.
 """
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+import re
 
 from app.database.maintenance import database_lease
 from .store import key, now, stamp
 
 KYIV = ZoneInfo('Europe/Kyiv')
-DEFAULTS = {'enabled': True, 'hourly_hours': 48, 'daily_days': 7, 'weekly_weeks': 26}
-BOUNDS = {'hourly_hours': (24, 720), 'daily_days': (1, 365), 'weekly_weeks': (1, 520)}
+DEFAULTS = {'enabled': True, 'hourly_hours': 48, 'daily_days': 7, 'weekly_weeks': 26,
+            'excel_daily_days': 7, 'excel_weekly_weeks': 0}
+# excel_weekly_weeks=0 keeps one Excel version per week without a time limit.
+BOUNDS = {'hourly_hours': (24, 720), 'daily_days': (1, 365), 'weekly_weeks': (1, 520),
+          'excel_daily_days': (1, 365), 'excel_weekly_weeks': (0, 520)}
+EXCEL_VERSION = re.compile(r'Excel/(\d{4}-\d{2}-\d{2}_\d{6}_[a-f0-9]{32})')
 FILENAME = 'retention.json'
 
 
@@ -34,7 +39,7 @@ def load_policy(backup):
     if not path.exists():
         return {**DEFAULTS, 'updated_at': None, 'updated_by_user_id': None}
     data = backup.ring.read(path)
-    policy = validate({name: data.get(name) for name in DEFAULTS})
+    policy = validate({name: data.get(name, DEFAULTS[name]) if name.startswith('excel_') else data.get(name) for name in DEFAULTS})
     return {**policy, 'updated_at': data.get('updated_at'), 'updated_by_user_id': data.get('updated_by_user_id')}
 
 
@@ -110,6 +115,67 @@ def apply(backup, *, actor=None):
         raise ValueError('BACKUP_RETENTION_FAILED') from None
     if removed:
         backup.store.event('retention', 'SUCCESS', actor=actor, details={'files': len(removed), 'size': size, 'removed': removed})
+    return {'deleted': len(removed), 'size': size}
+
+
+def plan_excel(records, policy, at=None):
+    """Excel versions: all for excel_daily_days, then the latest of each Kyiv ISO week."""
+    at = at or now()
+    valid = []
+    for record in records:
+        try:
+            key(record['id'])
+            if not record.get('ready') or not EXCEL_VERSION.fullmatch(record['path']):
+                raise ValueError()
+            valid.append((datetime.fromisoformat(record['at']), record))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not policy['enabled'] or not valid:
+        return {record['id'] for _, record in valid}, []
+    valid.sort(key=lambda item: item[0])
+    keep = {valid[-1][1]['id']}  # The newest version is what USB export copies.
+    weekly = timedelta(weeks=policy['excel_weekly_weeks']) if policy['excel_weekly_weeks'] else None
+    weeks = {}
+    for at_version, record in valid:
+        weeks[at_version.astimezone(KYIV).isocalendar()[:2]] = (at_version, record)
+    keep |= {record['id'] for at_version, record in weeks.values() if weekly is None or at - at_version < weekly}
+    daily = timedelta(days=policy['excel_daily_days'])
+    keep |= {record['id'] for at_version, record in valid if at - at_version < daily}
+    return keep, [record for _, record in valid if record['id'] not in keep]
+
+
+def apply_excel(backup, *, actor=None):
+    """Remove old Excel version folders (books + manifest only); cumulative documents stay."""
+    from .emergency import BOOKS
+    removed = []
+    size = 0
+    try:
+        if not backup.config.emergency_root:
+            return {'deleted': 0, 'size': 0}
+        _, delete = plan_excel(backup.store.records('emergency'), load_policy(backup))
+        excel_root = backup.config.emergency_root / 'Excel'
+        for record in delete:
+            folder = excel_root / EXCEL_VERSION.fullmatch(record['path']).group(1)
+            if folder.is_symlink() or folder.exists() and not folder.is_dir():
+                raise ValueError('EMERGENCY_RETENTION_UNSAFE_PATH')
+            for name in (*BOOKS, 'manifest.json'):
+                file = folder / name
+                if file.is_symlink():
+                    raise ValueError('EMERGENCY_RETENTION_UNSAFE_PATH')
+                if file.is_file():
+                    size += file.stat().st_size
+                    file.unlink()
+            if folder.exists():
+                folder.rmdir()  # Fails on unexpected extra files: nothing unknown is removed.
+            (backup.config.root / 'emergency' / (record['id'] + '.json')).unlink(missing_ok=True)
+            removed.append(record['id'])
+    except Exception:
+        backup.store.event('retention', 'FAILED', actor=actor, code='EMERGENCY_RETENTION_FAILED',
+                           details={'files': len(removed), 'size': size, 'removed': removed, 'target': 'excel'})
+        raise ValueError('EMERGENCY_RETENTION_FAILED') from None
+    if removed:
+        backup.store.event('retention', 'SUCCESS', actor=actor,
+                           details={'files': len(removed), 'size': size, 'removed': removed, 'target': 'excel'})
     return {'deleted': len(removed), 'size': size}
 
 

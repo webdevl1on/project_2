@@ -21,7 +21,7 @@
           <li>Читабельна копія даних в Excel формується щодня о 18:00 за Києвом. Для позачергового формування натисніть «Створити нову версію Excel».</li>
           <li>Для запису найсвіжіших даних створіть нову версію Excel і дочекайтеся «Готово». Вставте флешку P2-EMERGENCY у сервер. Натисніть «Створити аварійний архів на USB», виберіть носій і натисніть «Підтвердити копіювання». Дочекайтеся «Готово» та безпечно вийміть флешку.</li>
           <li>На USB копіюється остання готова версія Excel. Щоб сформувати нову версію, використовуйте кнопку Excel.</li>
-          <li>Старі повні копії видаляються автоматично за правилами розділу «Зберігання повних копій». Змінювати їх може лише Master.</li>
+          <li>Старі повні копії видаляються автоматично за правилами розділу «Зберігання копій і версій Excel». Змінювати їх може лише Master.</li>
         </ol>
       </details>
 
@@ -60,7 +60,7 @@
       <section class="card card-body my-3">
         <h2 class="h5">Аварійний архів</h2>
         <p data-emergency-accepted class="text-success mb-0" role="status"></p>
-        <p>Три книги Excel і накопичувальні документи. Попередні версії зберігаються.</p>
+        <p>Три книги Excel і накопичувальні документи. Попередні версії Excel зберігаються за правилами розділу «Зберігання копій і версій Excel».</p>
         <div class="d-flex gap-2 flex-wrap">
           <button type="button" class="btn btn-outline-primary" data-emergency-create hidden>Створити нову версію Excel</button>
           <button type="button" class="btn btn-primary" data-usb-open hidden>Створити аварійний архів на USB</button>
@@ -84,8 +84,8 @@
       </section>
 
       <section class="card card-body my-3" data-retention-section>
-        <h2 class="h5">Зберігання повних копій</h2>
-        <p class="small">Після кожної нової перевіреної копії worker видаляє застарілі. Остання копія з успішним тестовим відновленням і копії в роботі не видаляються. Зовнішня репліка та Excel не змінюються.</p>
+        <h2 class="h5">Зберігання копій і версій Excel</h2>
+        <p class="small">Після кожної нової перевіреної копії worker видаляє застарілі. Після нової версії Excel — застарілі версії Excel. Остання копія з успішним тестовим відновленням, остання версія Excel і копії в роботі не видаляються. Зовнішня репліка та накопичувальні документи не змінюються.</p>
         <dl class="row" data-retention-summary></dl>
         <form data-retention-form class="row g-2 align-items-end" hidden>
           <div class="col-12">
@@ -105,6 +105,14 @@
           <div class="col-12 col-md-4">
             <label class="form-label" for="retention-weekly">Щотижневі (остання копія тижня), тижнів</label>
             <input class="form-control" type="number" id="retention-weekly" name="weekly_weeks" data-retention-field="weekly_weeks" required>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="retention-excel-daily">Excel: усі версії, днів</label>
+            <input class="form-control" type="number" id="retention-excel-daily" name="excel_daily_days" data-retention-field="excel_daily_days" required>
+          </div>
+          <div class="col-12 col-md-8">
+            <label class="form-label" for="retention-excel-weekly">Excel: остання версія тижня, тижнів (0 — без обмеження)</label>
+            <input class="form-control" type="number" id="retention-excel-weekly" name="excel_weekly_weeks" data-retention-field="excel_weekly_weeks" required>
           </div>
           <div class="col-12">
             <button type="submit" class="btn btn-primary" data-retention-save>Зберегти налаштування</button>

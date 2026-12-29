@@ -75,7 +75,8 @@ def test_week_without_daily_keeps_its_latest_checked_copy():
 
 
 @pytest.mark.parametrize('change', [{'hourly_hours': 23}, {'daily_days': 0}, {'weekly_weeks': 521},
-                                    {'enabled': 'yes'}, {'hourly_hours': 48.0}, {'extra': 1}])
+                                    {'enabled': 'yes'}, {'hourly_hours': 48.0}, {'extra': 1},
+                                    {'excel_daily_days': 0}, {'excel_weekly_weeks': -1}])
 def test_policy_bounds(change):
     with pytest.raises(ValueError, match='RETENTION_INVALID'):
         retention.validate({**POLICY, **change})
@@ -130,3 +131,57 @@ def test_saved_policy_is_signed_and_tampering_stops_deletion(engine):
         retention.apply(engine)
     assert all(p.exists() for p in engine.locations(old['id']))
     assert engine.store.events()[-1]['result'] == 'FAILED'
+
+
+def excel(age):
+    identity = uuid.uuid4().hex
+    at = AT - age
+    version = at.astimezone(retention.KYIV).strftime('%Y-%m-%d_%H%M%S') + '_' + identity
+    return {'id': identity, 'at': at.isoformat(), 'path': 'Excel/' + version, 'ready': True,
+            'books': {name: {'size': 5, 'sha256': '0' * 64} for name in ('a', 'b', 'c')}}
+
+
+def test_excel_keeps_7_days_then_latest_version_of_each_week_without_limit():
+    rows = [excel(timedelta(days=d, hours=1)) for d in range(400)]
+    keep, delete = retention.plan_excel(rows, POLICY, AT)
+    kept = [datetime.fromisoformat(r['at']) for r in rows if r['id'] in keep]
+    assert len([k for k in kept if AT - k < timedelta(days=7)]) == 7
+    older = [k for k in kept if AT - k >= timedelta(days=7)]
+    weeks = [k.astimezone(retention.KYIV).isocalendar()[:2] for k in older]
+    assert len(weeks) == len(set(weeks)) and min(older) < AT - timedelta(days=390)
+    assert all(k.astimezone(retention.KYIV).isoweekday() == 7 for k in older)
+    limited, _ = retention.plan_excel(rows, {**POLICY, 'excel_weekly_weeks': 4}, AT)
+    assert len(limited) == 7 + 3
+    assert retention.plan_excel(rows, {**POLICY, 'enabled': False}, AT)[1] == []
+    lonely = excel(timedelta(days=90))
+    assert retention.plan_excel([lonely], {**POLICY, 'excel_weekly_weeks': 1}, AT)[0] == {lonely['id']}
+
+
+def test_apply_excel_removes_version_folder_and_index_but_not_documents(engine, tmp_path):
+    from dataclasses import replace
+    from app.services.backups.emergency import BOOKS
+    engine.config = replace(engine.config, emergency_root=tmp_path / 'emergency')
+    documents = engine.config.emergency_root / 'Документи' / 'file.pdf'
+    documents.parent.mkdir(parents=True)
+    documents.write_bytes(b'pdf')
+    (engine.config.root / 'emergency').mkdir()
+    new, old, odd = excel(timedelta(hours=1)), excel(timedelta(days=60)), excel(timedelta(days=200))
+    for record in (new, old, odd):
+        folder = engine.config.emergency_root / record['path']
+        folder.mkdir(parents=True)
+        for name in (*BOOKS, 'manifest.json'):
+            (folder / name).write_bytes(b'x' * 5)
+        engine.ring.save(engine.config.root / 'emergency' / (record['id'] + '.json'), record)
+    (engine.config.emergency_root / odd['path'] / 'unexpected.txt').write_text('keep')
+    retention.save_policy(engine, {**POLICY, 'excel_weekly_weeks': 1}, 1)
+    with pytest.raises(ValueError, match='EMERGENCY_RETENTION_FAILED'):
+        retention.apply_excel(engine)
+    assert (engine.config.emergency_root / odd['path'] / 'unexpected.txt').exists()
+    remaining = {r['id'] for r in engine.store.records('emergency')}
+    assert new['id'] in remaining and odd['id'] in remaining and documents.exists()
+    (engine.config.emergency_root / odd['path'] / 'unexpected.txt').unlink()
+    retention.apply_excel(engine)
+    assert {r['id'] for r in engine.store.records('emergency')} == {new['id']}
+    assert not (engine.config.emergency_root / old['path']).exists() and (engine.config.emergency_root / new['path']).is_dir()
+    assert documents.read_bytes() == b'pdf'
+    assert engine.store.events()[-1]['details']['target'] == 'excel'

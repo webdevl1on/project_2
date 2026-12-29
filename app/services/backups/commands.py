@@ -53,17 +53,23 @@ def status(db,user_id,*,watched_ids=()):
     except (ValueError,TypeError,KeyError,OSError):return {'configured':False,'can_run':False,'backups':[],'jobs':[],'active_jobs':[],'events':[],'last_full':None,'emergency':None,'last_usb':None,'message':'Налаштуйте захищений worker, ключі та конфігурацію резервування на сервері.'}
 
 def retention_status(engine, user, result):
-    from .retention import load_policy, plan, DEFAULTS, BOUNDS
-    last = next((event for event in reversed(result['events']) if event['operation'] == 'retention'), None)
-    data = {'can_manage': user.role == 'master', 'bounds': BOUNDS, 'last': last}
+    from .retention import load_policy, plan, plan_excel, DEFAULTS, BOUNDS
+    raw = engine.store.events()
+    def latest(target):
+        event = next((e for e in reversed(raw) if e['operation'] == 'retention' and (e['details'].get('target') == 'excel') == (target == 'excel')), None)
+        return public_event(event)
+    data = {'can_manage': user.role == 'master', 'bounds': BOUNDS, 'last': latest('full'), 'last_excel': latest('excel'),
+            'excel_configured': bool(engine.config.emergency_root)}
     try:
         policy = load_policy(engine)
         _, delete = plan(engine.store.records('catalog'), engine.store.records('jobs'), policy)
         data.update(policy={name: policy[name] for name in DEFAULTS}, valid=True,
                     updated_at=policy['updated_at'], updated_by_user_id=policy['updated_by_user_id'],
                     pending={'count': len(delete), 'size': sum(record.get('size') or 0 for record in delete)})
+        _, excel = plan_excel(engine.store.records('emergency'), policy)
+        data['pending_excel'] = {'count': len(excel), 'size': sum(sum(book['size'] for book in record.get('books', {}).values()) for record in excel)}
     except (ValueError, TypeError, KeyError, OSError):
-        data.update(policy=None, valid=False, updated_at=None, updated_by_user_id=None, pending=None)
+        data.update(policy=None, valid=False, updated_at=None, updated_by_user_id=None, pending=None, pending_excel=None)
     return with_kyiv(data, 'updated_at')
 
 def set_retention(db, user_id, policy):

@@ -43,7 +43,7 @@ async def retention(request:Request,user=Depends(current_user),db:Session=Depend
     try:return commands.set_retention(db,user.id,policy)
     except PermissionError:raise
     except ValueError as error:
-        if str(error)=='BACKUP_RETENTION_INVALID':raise HTTPException(422,'Перевірте строки зберігання: години 24–720, дні 1–365, тижні 1–520.') from None
+        if str(error)=='BACKUP_RETENTION_INVALID':raise HTTPException(422,'Перевірте строки зберігання: години 24–720, дні 1–365, тижні 1–520 (для Excel — 0–520, 0 = без обмеження).') from None
         raise HTTPException(409,'Налаштування не збережено. Перевірте конфігурацію worker на сервері.') from None
     except (KeyError,TypeError,OSError):raise HTTPException(409,'Налаштування не збережено. Перевірте конфігурацію worker на сервері.') from None
 

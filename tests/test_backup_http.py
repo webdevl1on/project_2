@@ -178,7 +178,7 @@ def test_panel_projects_usb_success_event_before_job_is_finalized(backup_web, mo
 
 def test_retention_settings_are_master_only_with_fresh_mfa_and_validated(backup_web):
     client,store,ids,factory=backup_web
-    body={'enabled':True,'hourly_hours':48,'daily_days':7,'weekly_weeks':26}
+    body={'enabled':True,'hourly_hours':48,'daily_days':7,'weekly_weeks':26,'excel_daily_days':7,'excel_weekly_weeks':0}
     headers=sign_in(client,'admin')
     status=client.get('/admin/backups/data').json()['retention']
     assert status['valid'] and not status['can_manage'] and status['policy']==body
