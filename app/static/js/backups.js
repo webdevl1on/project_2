@@ -26,7 +26,8 @@
     EMERGENCY_RETENTION_FAILED: 'Не вдалося видалити застарілі версії Excel. Перевірте дозволи NTFS і журнал резервування.',
   };
   const expired = 'Прострочено — worker не підхопив завдання за 5 хв (перевірте, що завдання Project2-Backup увімкнене)';
-  const errorText = code => Object.hasOwn(errors, code) ? errors[code] : code;
+  const errorText = code => Object.hasOwn(errors, code) ? errors[code]
+    : /^EMERGENCY_/.test(code || '') ? `Не вдалося сформувати Excel (код ${code}). Перевірте журнал резервування.` : code;
   const isActive = job => job.state === 'QUEUED' || job.state === 'RUNNING';
   const pollDelay = jobs => jobs.some(isActive) ? 3000 : 30000;
 

@@ -64,6 +64,34 @@ def test_real_emergency_consistent_versions_and_source_is_unchanged(prepared,tmp
     with factory() as db:assert counts==Repo.counts(db.connection())
 
 
+def test_emergency_excel_tolerates_control_characters_from_pasted_text(prepared,tmp_path):
+    backup,factory,ids=prepared
+    backup.config=replace(backup.config,emergency_root=tmp_path/'readable');backup.store.config=backup.config
+    private_dir(backup.config.emergency_root)
+    # Legacy/imported rows may predate ORM validation; write them as raw SQL.
+    with factory() as db:
+        db.execute(text("UPDATE persons SET personal_number=:v WHERE person_id=:id"),{'v':'AB\x0b12\x0134\x0c','id':ids['person']});db.commit()
+    result=emergency.generate(backup,actor=ids['admin'])
+    from openpyxl import load_workbook
+    record=emergency.load_manifest(backup,backup.store.records('emergency')[0])
+    book=load_workbook(backup.config.emergency_root/record['path']/emergency.BOOKS[0])
+    headers=[c.value for c in book['Анкетні дані'][1]];values=[c.value for c in book['Анкетні дані'][2]]
+    assert result['id'] and values[headers.index(emergency.LABELS['personal_number'])]=='AB\n1234\n'
+
+
+def test_emergency_failure_journals_a_specific_code_without_data(prepared,tmp_path,monkeypatch):
+    backup,factory,ids=prepared
+    backup.config=replace(backup.config,emergency_root=tmp_path/'readable');backup.store.config=backup.config
+    private_dir(backup.config.emergency_root)
+    def broken(*args,**kwargs):raise KeyError('secret-person-value')
+    monkeypatch.setattr(emergency,'write_books',broken)
+    with pytest.raises(ValueError,match='^EMERGENCY_FAILED_KeyError$'):emergency.generate(backup,actor=ids['admin'])
+    event=backup.store.events()[-1]
+    assert event['code']=='EMERGENCY_FAILED_KeyError' and 'secret' not in str(event)
+    monkeypatch.setattr(emergency,'write_books',lambda *a,**k:(_ for _ in ()).throw(ValueError('BACKUP_METADATA_INVALID')))
+    with pytest.raises(ValueError,match='^EMERGENCY_BACKUP_METADATA_INVALID$'):emergency.generate(backup,actor=ids['admin'])
+
+
 def test_new_audit_migration_has_no_backfill_and_pg_append_only_guards(pg_factory):
     from app.models import AccountAudit
     from sqlalchemy.exc import DBAPIError

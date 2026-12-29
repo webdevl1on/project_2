@@ -22,6 +22,21 @@ from .emergency_catalog import TABLES,EVENT_TABLES,OMIT,LABELS
 from .store import now,stamp,key
 
 BOOKS=('Персональні_дані.xlsx','Події_та_служба.xlsx','Аудит.xlsx')
+# XML 1.0 forbids most C0 controls; openpyxl rejects them. Text pasted from Word often carries
+# vertical tab/form feed as line breaks, legacy rows may hold other controls.
+CONTROL_BREAKS=re.compile('[\x0b\x0c]')
+CONTROL_OTHER=re.compile('[\x00-\x08\x0e-\x1f]')
+
+def excel_text(value):
+    return CONTROL_OTHER.sub('',CONTROL_BREAKS.sub('\n',value))
+
+def failure_code(error):
+    """Specific, data-free code for the journal: a known code or the exception class only."""
+    if isinstance(error,ValueError) and re.fullmatch('[A-Z][A-Z0-9_]{2,80}',str(error)):
+        code=str(error)
+        return code if code.startswith(('EMERGENCY_','STORAGE_')) else 'EMERGENCY_'+code
+    name=re.sub('[^A-Za-z0-9]','',type(error).__name__)[:60] or 'Error'
+    return 'EMERGENCY_FAILED_'+name
 ROW_LIMIT=1048576
 CELL_LIMIT=32000
 
@@ -74,6 +89,7 @@ class Sheets:
     def append_raw(self,values):
         cells=[]
         for v in values:
+            if isinstance(v,str):v=excel_text(v)
             cell=WriteOnlyCell(self.sheet,value=v)
             # Force text even when it begins with =,+,-,@. Excel never executes it.
             if isinstance(v,str):cell.data_type='s'
@@ -287,7 +303,7 @@ def generate(backup,*,actor=None,job_id=None):
         result={'id':identity,'day':manifest['day'],'files':len(files['files']),'size':sum(v['size'] for v in manifest['books'].values()),'seconds':time.monotonic()-start}
         backup.store.event('emergency','SUCCESS',actor=actor,details=result);return result
     except Exception as error:
-        code=str(error) if isinstance(error,ValueError) and str(error).startswith(('EMERGENCY_','STORAGE_')) else 'EMERGENCY_GENERATION_FAILED'
+        code=failure_code(error)
         backup.store.event('emergency','FAILED',actor=actor,code=code);raise ValueError(code) from None
 
 def verify(backup,manifest):
