@@ -382,6 +382,8 @@ reset.py — CLI, services/seed_bootstrap.py — порядок/preflight/пер
 
 ## Генерація DOCX
 
+**Конструктор 1.1.** [Маршрути](../app/routers/document_designer.py) під `/admin/document-designer` використовують чинну персональну сесію Admin, MFA та CSRF. [Сторінка](../app/templates/admin/document_designer.html) і [редактор](../app/static/js/document_designer.js) отримують дозволені формати з [каталогу](../app/services/document_generator/catalog.py). `Choice` перевіряє параметри й однаково форматує приклад і результат. [Designer](../app/services/document_generator/designer.py) читає всі SDT з властивостями, відновлює налаштування з тегів, записує нові теги або заповнює окремий тестовий DOCX через `ooxml.replace_text`. Запити не створюють записів або постійних файлів. [Порядок роботи](DOCUMENTS.md#document-generator-11).
+
 [document_generator](../app/services/document_generator/__init__.py) приймає байти шаблону й повертає `GenerationResult`. [fields.py](../app/services/document_generator/fields.py) визначає реєстр полів і протокол `ReportHandler`. [ooxml.py](../app/services/document_generator/ooxml.py) читає ZIP у пам’яті, знаходить теговані SDT та серіалізує лише змінені частини Word через `lxml`. Перевірка всіх входжень передує заміні. Ядро не імпортує HTTP, ORM, БД чи `DocumentStorage`. Вибір дозволених даних і збереження результату належать виклику. [Контракт шаблону](DOCUMENTS.md#document-generator-10).
 
 ## Документи та персональна авторизація: інфраструктура
