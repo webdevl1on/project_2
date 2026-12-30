@@ -13,7 +13,10 @@ def test_designer_requires_admin_and_csrf(secure):
     assert client.get(URL).status_code == 401
     token = security.login(client, "viewer")
     assert client.get(URL).status_code == 403
-    assert client.post(URL + "/inspect", headers={"X-CSRF-Token": token}).status_code == 403
+    assert (
+        client.post(URL + "/inspect", headers={"X-CSRF-Token": token}).status_code
+        == 403
+    )
 
 
 def test_designer_end_to_end(secure):
@@ -55,7 +58,10 @@ def test_designer_end_to_end(secure):
     assert client.post(URL + "/preview", json=data, headers=headers).status_code == 422
     assert (
         client.post(
-            URL + "/test", headers=headers, files=files, data={"settings": json.dumps(settings)}
+            URL + "/test",
+            headers=headers,
+            files=files,
+            data={"settings": json.dumps(settings)},
         ).status_code
         == 422
     )
@@ -65,3 +71,46 @@ def test_designer_end_to_end(secure):
         ).status_code
         == 422
     )
+
+
+def test_shared_inputs_and_validation(secure):
+    client = secure[0]
+    headers = {"X-CSRF-Token": security.login(client, "admin")}
+    spec = {
+        "participants": {"Автор": "staff"},
+        "parameters": {
+            "p1": {"type": "date", "label": "Дата", "options": [], "required": True}
+        },
+    }
+    choices = {
+        "a": {"parameter": "p1", "format": "digits"},
+        "b": {"parameter": "p1", "format": "words"},
+    }
+    payload = {"definition": spec, "choices": choices, "demo": False}
+    response = client.post(URL + "/inputs", json=payload, headers=headers)
+    assert response.status_code == 200
+    assert [item["key"] for item in response.json()] == ["@p1"]
+    assert client.post(URL + "/inputs", json=payload).status_code == 403
+    spec["participants"]["Автор"] = "unknown"
+    assert (
+        client.post(URL + "/inputs", json=payload, headers=headers).status_code == 422
+    )
+
+
+def test_staff_lookup_requires_admin_and_csrf(secure):
+    client = secure[0]
+    url = URL + "/staff"
+    token = security.login(client, "viewer")
+    assert client.post(url, json={}, headers={"X-CSRF-Token": token}).status_code == 403
+
+
+def test_staff_lookup_is_private(secure):
+    client = secure[0]
+    url = URL + "/staff"
+    headers = {"X-CSRF-Token": security.login(client, "admin")}
+    assert client.post(url, json={}).status_code == 403
+    response = client.post(url, json={"positions_only": True}, headers=headers)
+    assert (
+        response.status_code == 200 and "no-store" in response.headers["Cache-Control"]
+    )
+    assert client.post(url, json={"target": 99999}, headers=headers).status_code == 422
