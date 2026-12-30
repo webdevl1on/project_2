@@ -85,11 +85,46 @@ def test_emergency_failure_journals_a_specific_code_without_data(prepared,tmp_pa
     private_dir(backup.config.emergency_root)
     def broken(*args,**kwargs):raise KeyError('secret-person-value')
     monkeypatch.setattr(emergency,'write_books',broken)
-    with pytest.raises(ValueError,match='^EMERGENCY_FAILED_KeyError$'):emergency.generate(backup,actor=ids['admin'])
+    with pytest.raises(ValueError,match='^EMERGENCY_FAILED_KeyError_BOOKS$'):emergency.generate(backup,actor=ids['admin'])
     event=backup.store.events()[-1]
-    assert event['code']=='EMERGENCY_FAILED_KeyError' and 'secret' not in str(event)
+    assert event['code']=='EMERGENCY_FAILED_KeyError_BOOKS' and 'secret' not in str(event)
     monkeypatch.setattr(emergency,'write_books',lambda *a,**k:(_ for _ in ()).throw(ValueError('BACKUP_METADATA_INVALID')))
     with pytest.raises(ValueError,match='^EMERGENCY_BACKUP_METADATA_INVALID$'):emergency.generate(backup,actor=ids['admin'])
+
+
+def test_emergency_restores_vanished_archived_files_and_drops_unrecoverable_ones(prepared,tmp_path):
+    backup,factory,ids=prepared
+    backup.config=replace(backup.config,emergency_root=tmp_path/'readable');backup.store.config=backup.config
+    private_dir(backup.config.emergency_root)
+    first=emergency.generate(backup,actor=ids['admin'])
+    archived=list((backup.config.emergency_root/'Документи').rglob('*.pdf'));assert len(archived)==1
+    content=archived[0].read_bytes()
+    import shutil
+    shutil.rmtree(backup.config.emergency_root/'Документи')
+    second=emergency.generate(backup,actor=ids['admin'])
+    assert second['files']==first['files'] and archived[0].read_bytes()==content
+    event=[e for e in backup.store.events() if e['operation']=='emergency' and e['result']=='SUCCESS'][-1]
+    assert event['details']['restored_files']==first['files'] and event['details']['lost_files']==0
+    # An archived file whose source row is gone cannot be restored: the entry is dropped, export continues.
+    manifest_path=backup.config.root/'emergency-files.json';manifest=backup.ring.read(manifest_path)
+    manifest['files'].append({**manifest['files'][0],'source_id':'document_file:999999','path':'Документи/Вилучений/файл 1.pdf'})
+    backup.ring.save(manifest_path,manifest)
+    third=emergency.generate(backup,actor=ids['admin'])
+    assert third['files']==first['files'] and len(backup.ring.read(manifest_path)['files'])==first['files']
+    event=[e for e in backup.store.events() if e['operation']=='emergency' and e['result']=='SUCCESS'][-1]
+    assert event['details']['lost_files']==1
+
+
+def test_emergency_document_paths_stay_within_windows_limit(prepared,tmp_path):
+    backup,factory,ids=prepared
+    root=tmp_path/'Project_2';backup.config=replace(backup.config,emergency_root=root);backup.store.config=backup.config
+    private_dir(root)
+    with factory() as db:
+        db.execute(text("UPDATE person_names SET surname=:v WHERE person_id=:id"),{'v':'Дуже-довге-прізвище-'*6,'id':ids['person']})
+        db.execute(text("UPDATE document_types SET name=:v"),{'v':'Надзвичайно довга назва типу документа '*3});db.commit()
+    emergency.generate(backup,actor=ids['admin'])
+    files=list((root/'Документи').rglob('*.pdf'));assert len(files)==1
+    assert len(str(files[0]))<=emergency.PATH_LIMIT,len(str(files[0]))
 
 
 def test_new_audit_migration_has_no_backfill_and_pg_append_only_guards(pg_factory):

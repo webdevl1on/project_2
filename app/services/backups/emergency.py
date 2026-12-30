@@ -38,6 +38,7 @@ def failure_code(error):
     name=re.sub('[^A-Za-z0-9]','',type(error).__name__)[:60] or 'Error'
     return 'EMERGENCY_FAILED_'+name
 ROW_LIMIT=1048576
+PATH_LIMIT=240
 CELL_LIMIT=32000
 
 def authorize_export(db,user_id):
@@ -165,16 +166,25 @@ def file_archive(backup,data,payload):
     root=backup.config.emergency_root;tree=SafeTree(root);manifest_path=backup.config.root/'emergency-files.json'
     manifest=backup.ring.read(manifest_path) if manifest_path.exists() else {'files':[]}
     known={(r['source_id'],r['sha256']):r for r in manifest['files']};folders={};counts={}
+    # A previously archived file that disappeared (manual cleanup, moved folder, an interrupted
+    # earlier run) must not block every future version: restore it from the same immutable
+    # source at the same path, or drop the entry when the source itself no longer exists.
+    # A changed file (checksum conflict) still stops the export.
+    missing={}
     for old in manifest['files']:
-        tree.check(old['path'],old['sha256'])
+        try:tree.check(old['path'],old['sha256'])
+        except FileNotFoundError:missing[(old['source_id'],old['sha256'])]=old
         if old['person_id'] is not None:folders.setdefault(old['person_id'],set()).add(str(Path(old['path']).parent))
         group=(old['person_id'],old['type']);counts[group]=max(counts.get(group,0),old['number'])
+    repaired={'restored':0,'lost':0}
     types={r['id']:r for r in data.rows('document_types')}
     documents={r['id']:r for r in data.rows('person_documents')}
     subtypes={r['document_id']:r['subtype'] for r in data.rows('document_details')}
     occupied={r['path'].casefold() for r in manifest['files']}
     births={pid:(format_partial_date(p['birth_day'],p['birth_month'],p['birth_year']) if any(p[k] is not None for k in ('birth_day','birth_month','birth_year')) else 'дата народження невідома') for pid,p in data.people.items()}
-    bases={pid:safe_name(p['person_full_name'],90)+' — '+births[pid] for pid,p in data.people.items()}
+    # Leave room for the date suffix, a de-duplication tag and a short file name under PATH_LIMIT.
+    name_room=max(20,min(90,PATH_LIMIT-len(str(root))-len('/Документи/')-len(' — дата народження невідома (person_id 0000000)')-1-45))
+    bases={pid:safe_name(p['person_full_name'],name_room)+' — '+births[pid] for pid,p in data.people.items()}
     from collections import Counter
     duplicates=Counter(v.casefold() for v in bases.values())
     for pid in bases:
@@ -182,7 +192,12 @@ def file_archive(backup,data,payload):
     used=sum(p.stat().st_size for p in root.rglob('*') if p.is_file())
     def add(source_id,pid,kind,title,source,digest,extension):
         nonlocal used
-        if (source_id,digest) in known:return
+        if (source_id,digest) in known:
+            if (source_id,digest) not in missing:return
+            no_links(source)
+            if not source.is_file() or sha(source)!=digest:raise ValueError('EMERGENCY_SOURCE_FILE_MISSING_OR_CHANGED')
+            tree.copy(source,missing.pop((source_id,digest))['path'],digest);repaired['restored']+=1
+            return
         no_links(source)
         if not source.is_file() or sha(source)!=digest:raise ValueError('EMERGENCY_SOURCE_FILE_MISSING_OR_CHANGED')
         if used+source.stat().st_size>backup.config.emergency_max_bytes:raise ValueError('EMERGENCY_QUOTA_EXCEEDED')
@@ -191,12 +206,15 @@ def file_archive(backup,data,payload):
         person=data.names.get(pid,{})
         initials=' '.join([person.get('surname',''),*[person.get(k,'')[:1] for k in ('name','patronymic') if person.get(k)] ]).strip()
         folder=bases.get(pid,'Нерозподілені фото')
-        filename=safe_name(title+' '+initials,95)+' '+str(number)+extension
-        path='Документи/'+folder+'/'+filename
+        def named(tail):
+            # Windows without long-path support answers "path not found" beyond 260 characters.
+            room=PATH_LIMIT-len(str(root))-1-len('Документи/'+folder+'/')-len(tail)
+            return 'Документи/'+folder+'/'+safe_name(title+' '+initials,max(20,min(95,room)))+tail
+        path=named(' '+str(number)+extension)
         if path.casefold() in occupied:
             tag=hashlib.sha256(source_id.encode('utf-8')).hexdigest()[:12]
-            filename=safe_name(title+' '+initials,95)+' '+str(number)+' (джерело '+tag+')'+extension
-            path='Документи/'+folder+'/'+filename
+            path=named(' '+str(number)+' (джерело '+tag+')'+extension)
+        filename=path.rsplit('/',1)[1]
         if tree.copy(source,path,digest):used+=source.stat().st_size
         item={'source_id':source_id,'person_id':pid,'type':kind,'number':number,'path':path,'sha256':digest,'size':source.stat().st_size,'at':stamp()}
         manifest['files'].append(item);backup.ring.save(manifest_path,manifest);known[(source_id,digest)]=item;counts[group]=number
@@ -228,6 +246,11 @@ def file_archive(backup,data,payload):
         if source.is_file():
             relative=source.relative_to(payload/'photos').as_posix()
             if relative not in indexed:add('unmapped_photo:'+relative,None,'unmapped','Нерозподілене фото',source,sha(source),source.suffix.lower())
+    if missing:
+        # Archived copy and its source are both gone: nothing can be restored.
+        manifest['files']=[r for r in manifest['files'] if (r['source_id'],r['sha256']) not in missing]
+        backup.ring.save(manifest_path,manifest);repaired['lost']=len(missing)
+    manifest['repaired']=repaired
     return manifest,{pid:'\n'.join(sorted(v)) for pid,v in folders.items()}
 
 def write_books(backup,db,target,payload):
@@ -268,6 +291,7 @@ def generate(backup,*,actor=None,job_id=None):
         result=load_manifest(backup,backup.ring.read(existing));verify(backup,result)
         return {'id':result['id'],'day':result['day'],'files':len(result['files']),'size':sum(v['size'] for v in result['books'].values())}
     backup.store.event('emergency','RUNNING',actor=actor)
+    step='prepare'
     try:
         require_postgresql_schema(backup.db_engine)
         with tempfile.TemporaryDirectory(prefix='emergency-',dir=backup.config.staging) as raw:
@@ -280,12 +304,15 @@ def generate(backup,*,actor=None,job_id=None):
                         no_links(backup.config.photo_index)
                         with backup.config.photo_index.open('rb') as inp,private_file(payload/'photo-index.json') as out:shutil.copyfileobj(inp,out)
                 validate_refs(payload,Repo.references(connection))
+                step='books'
                 with Session(bind=connection) as db:files,counts=write_books(backup,db,excel,payload)
+                repaired=files.pop('repaired',{'restored':0,'lost':0})
             version=now().astimezone(ZoneInfo('Europe/Kyiv')).strftime('%Y-%m-%d_%H%M%S')+'_'+identity
             relative='Excel/'+version;tree=SafeTree(backup.config.emergency_root)
             manifest={'id':identity,'at':stamp(),'day':now().astimezone(ZoneInfo('Europe/Kyiv')).date().isoformat(),'revision':REVISION,'release':backup.config.release,'path':relative,'books':{},'files':files['files'],'counts':counts,'ready':True}
             size=sum(p.stat().st_size for p in backup.config.emergency_root.rglob('*') if p.is_file())
             if size+sum((excel/name).stat().st_size for name in BOOKS)>backup.config.emergency_max_bytes:raise ValueError('EMERGENCY_QUOTA_EXCEEDED')
+            step='publish'
             for name in BOOKS:
                 checksum=sha(excel/name);tree.copy(excel/name,relative+'/'+name,checksum);manifest['books'][name]={'sha256':checksum,'size':(excel/name).stat().st_size}
             # Ready marker is published last; an incomplete directory is never offered.
@@ -299,11 +326,13 @@ def generate(backup,*,actor=None,job_id=None):
             header={k:v for k,v in manifest.items() if k!='files'}
             header.update(file_count=len(manifest['files']),manifest_sha256=sha(stage/'manifest.json'))
             backup.ring.save(existing,header)
+        step='verify'
         verify(backup,manifest)
-        result={'id':identity,'day':manifest['day'],'files':len(files['files']),'size':sum(v['size'] for v in manifest['books'].values()),'seconds':time.monotonic()-start}
+        result={'id':identity,'day':manifest['day'],'files':len(files['files']),'size':sum(v['size'] for v in manifest['books'].values()),'seconds':time.monotonic()-start,'restored_files':repaired['restored'],'lost_files':repaired['lost']}
         backup.store.event('emergency','SUCCESS',actor=actor,details=result);return result
     except Exception as error:
         code=failure_code(error)
+        if code.startswith('EMERGENCY_FAILED_'):code+='_'+step.upper()
         backup.store.event('emergency','FAILED',actor=actor,code=code);raise ValueError(code) from None
 
 def verify(backup,manifest):
