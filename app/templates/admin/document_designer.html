@@ -39,6 +39,45 @@
     <button id="test" class="btn btn-primary">Тестовий документ</button>
   </div>
  </div>
+ <details class="dg-pane dg-def" id="definition">
+  <summary>Учасники та параметри шаблону</summary>
+  <div class="dg-columns mt-3">
+   <section>
+    <h2>Учасники</h2>
+    <p class="dg-muted">Для однієї людини використовуйте одного учасника в усіх рапортах. Для адресата виберіть штатну посаду й позначте посади можливих ТВО. Для автора можна залишити пошук без фіксованої посади.</p>
+    <div id="people"></div>
+    <form id="person-form" autocomplete="off">
+     <label>Назва учасника<input id="person-name" class="form-control" required maxlength="22" placeholder="Командир роти"></label>
+     <label>Джерело даних<select id="source" class="form-select"></select></label>
+     <div id="office-settings" hidden>
+      <label>Наш підрозділ · посада адресата<select class="form-select" id="office"></select></label>
+      <div id="candidate-settings" hidden>
+       <strong>Посади кандидатів на ТВО</strong>
+       <p class="dg-muted">Позначте заступників, командирів взводів та інші потрібні посади. Під час заповнення підтягнуться чинні призначення.</p>
+       <input id="candidate-search" class="form-control" placeholder="Фільтр посад" aria-label="Фільтр посад">
+       <div id="candidate-list"></div>
+      </div>
+     </div>
+     <p id="directory-note" hidden>Військова частина · до підключення довідника заповніть дані вручну.</p>
+     <div><button id="save-person" class="btn btn-outline-primary">Додати учасника</button>
+     <button type="reset" class="btn btn-link">Скасувати</button></div>
+    </form>
+   </section>
+   <section>
+    <h2>Параметри документа</h2>
+    <p class="dg-muted">Створіть параметр один раз і призначте його в усіх потрібних місцях документа.</p>
+    <div id="params"></div>
+    <form id="param-form" autocomplete="off">
+     <label>Назва параметра<input id="param-name" required maxlength="120" class="form-control" placeholder="Дата рапорту"></label>
+     <label>Тип параметра<select id="param-type" class="form-select"></select></label>
+     <label id="variants-wrap" hidden>Кожен варіант з нового рядка<textarea id="variants" class="form-control" rows="4"></textarea></label>
+     <label><input id="required" type="checkbox" checked> Обов’язкове значення</label>
+     <div><button class="btn btn-outline-primary" id="save-param">Додати параметр</button>
+     <button type="reset" class="btn btn-link">Скасувати</button></div>
+    </form>
+   </section>
+  </div>
+ </details>
  <div class="dg-columns">
   <section class="dg-pane">
    <h2>Поля документа</h2>
@@ -50,11 +89,16 @@
    <p class="dg-muted" id="warning"></p>
    <form id="settings" autocomplete="off">
     <fieldset id="controls">
-     <div class="dg-pair">
+     <label>Частина рапорту<select class="form-select" id="section">
+      <option value="body">Тіло рапорту</option><option value="address">Адресат</option><option value="signature">Підписант</option>
+     </select></label>
+     <label>Що підставити<select id="binding" class="form-select"></select></label>
+     <div class="dg-pair" id="participant-fields">
       <label>Учасник<select id="role" class="form-select"></select></label>
       <label>Поле<select id="field" class="form-select"></select></label>
      </div>
      <label id="custom-wrap" hidden>Назва нового учасника<input class="form-control" maxlength="22" id="custom" placeholder="Наприклад, Свідок 1"></label>
+     <label id="param-format-wrap" hidden>Формат дати<select class="form-select" id="param-format"><option value="digits">12.03.2026</option><option value="words">12 березня 2026 року</option></select></label>
      <label id="format-wrap">Варіант запису<select class="form-select" id="format"></select></label>
      <div class="dg-pair">
       <label id="case-wrap">Відмінок<select class="form-select" id="case"></select></label>
@@ -78,12 +122,17 @@
    </form>
   </section>
  </div>
+ <details id="all-inputs" class="dg-pane dg-def mt-3">
+   <summary>Заповнити дані всього документа</summary>
+   <p class="dg-muted">Для підстановки зі штату виберіть унизу «Штат і ручне введення». Значення застосовуються одразу до всіх відповідних полів. Вони не зберігаються у файлі шаблону.</p>
+   <div id="groups"></div>
+ </details>
  <section class="dg-bar">
    <div><strong>Дані тестового документа</strong>
    <p class="dg-muted">Вибір діє на весь документ. Власні значення мають пріоритет і не записуються в шаблон. Непризначені місця залишаються без змін.</p></div>
    <select class="form-select" id="mode" aria-label="Дані тестового документа">
     <option value="demo">Приклади й мої значення</option>
-    <option value="manual">Лише мої значення</option>
+    <option value="manual">Штат і ручне введення</option>
    </select>
  </section>
 </div>

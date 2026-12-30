@@ -23,7 +23,12 @@ CASE_LABELS = {
     key: f"{label} — {question}"
     for (key, label), question in zip(CASES.items(), QUESTIONS, strict=True)
 }
-REGISTERS = {"keep": "Як у джерелі", "upper": "ВЕЛИКІ ЛІТЕРИ", "lower": "малі літери"}
+REGISTERS = {
+    "keep": "Як у джерелі",
+    "upper": "ВЕЛИКІ ЛІТЕРИ",
+    "lower": "малі літери",
+    "first": "Перша літера велика",
+}
 MONTHS = [
     "січня",
     "лютого",
@@ -256,19 +261,13 @@ class Choice:
             else:
                 result = f"{surname.upper() if self.format == 'caps' else surname} {name} {middle}"
         elif self.field == "date":
-            try:
-                day = date.fromisoformat(data["date"])
-            except ValueError:
-                raise ChoiceError("Введіть чинну дату.") from None
-            result = (
-                day.strftime("%d.%m.%Y")
-                if self.format == "digits"
-                else f"{day.day} {MONTHS[day.month - 1]} {day.year} року"
-            )
+            result = format_date(data["date"], self.format)
         else:
             result = data[self.field]
             if self.format == "initial":
                 result = result[0].upper() + "."
+        if self.register == "first":
+            return result[:1].upper() + result[1:]
         return result if self.register == "keep" else TRANSFORMS[self.register](result)
 
 
@@ -278,3 +277,15 @@ def validate_values(values):
         for value in values.values()
     ):
         raise ChoiceError("Перевірте текстові значення. Ліміт одного значення — 4000 символів.")
+
+
+def format_date(value, fmt):
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        raise ChoiceError("Введіть чинну дату.") from None
+    return (
+        day.strftime("%d.%m.%Y")
+        if fmt == "digits"
+        else f"{day.day} {MONTHS[day.month - 1]} {day.year} року"
+    )

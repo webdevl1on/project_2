@@ -123,10 +123,10 @@ def _container(sdt: ET._Element) -> ET._Element:
     return content
 
 
-def _supported(sdt: ET._Element, props: ET._Element) -> bool:
+def _supported(sdt: ET._Element, props: ET._Element, *, plain_only=True) -> bool:
     # Word can overwrite data-bound text when opening the document.
     if (
-        props.find(W + "text") is None
+        (plain_only and props.find(W + "text") is None)
         or sdt.find(W + "sdtContent") is None
         or next(sdt.iterancestors(W + "sdt"), None) is not None
         or any(ET.QName(p).localname == "dataBinding" for p in props if isinstance(p.tag, str))
@@ -143,6 +143,13 @@ def _supported(sdt: ET._Element, props: ET._Element) -> bool:
         ):
             return False
     return True
+
+
+def can_convert_to_text(sdt: ET._Element) -> bool:
+    """Only simple default rich controls with no binding or specialized control type."""
+    props = sdt.find(W + "sdtPr")
+    allowed = {W + name for name in ("rPr", "id", "tag", "alias", "placeholder", "showingPlcHdr")}
+    return all(child.tag in allowed for child in props) and _supported(sdt, props, plain_only=False)
 
 
 def replace_text(sdt: ET._Element, value: str) -> None:

@@ -5,7 +5,15 @@ from io import BytesIO
 from lxml import etree as ET
 
 from .catalog import Choice, ChoiceError, validate_values
-from .ooxml import MAIN, InvalidTemplate, Package, W, replace_text
+from .definition import (
+    parse_choice,
+    read_definition,
+    runtime_prefix,
+    runtime_values,
+    validate_definition,
+    write_definition,
+)
+from .ooxml import MAIN, InvalidTemplate, Package, W, can_convert_to_text, replace_text
 
 MAX_SLOTS = 300
 
@@ -23,7 +31,8 @@ def _check_upload(package):
             raise InvalidTemplate("Unsupported attachment")
         if path.endswith(".rels"):
             root = ET.fromstring(
-                content, ET.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)
+                content,
+                ET.XMLParser(resolve_entities=False, load_dtd=False, no_network=True),
             )
             if root.getroottree().docinfo.doctype or any(
                 rel.get("TargetMode", "").lower() == "external" for rel in root
@@ -48,7 +57,10 @@ def _context(node):
     for item in paragraph.iter():
         if item is node:
             side = after
-        elif item.tag == W + "t" and next(item.iterancestors(W + "sdt"), None) is not node:
+        elif (
+            item.tag == W + "t"
+            and next(item.iterancestors(W + "sdt"), None) is not node
+        ):
             side.append(item.text or "")
     return "".join(before)[-80:], "".join(after)[:80]
 
@@ -70,17 +82,36 @@ class Designer:
         return package, slots
 
     def inspect(self):
-        _, slots = self._read()
+        return self.describe()["slots"]
+
+    def describe(self):
+        package, slots = self._read()
+        definition = read_definition(package)
         rows = []
         for slot, (control, node) in slots.items():
             before, after = _context(node)
             choice = None
             warning = ""
-            if not control.supported:
+            convertible = not control.supported and can_convert_to_text(node)
+            if convertible:
+                warning = "Після призначення поле стане елементом звичайного тексту в копії DOCX."
+            elif not control.supported:
                 warning = "Цей елемент Word не підтримує просту текстову підстановку."
             elif control.tag.startswith("dg1:"):
                 try:
                     choice = vars(Choice.from_tag(control.tag))
+                    definition["participants"].setdefault(choice["role"], "manual")
+                except ChoiceError as exc:
+                    warning = str(exc)
+            elif control.tag.startswith("dg2:"):
+                parts = control.tag.split(":")
+                try:
+                    binding = {
+                        "parameter": parts[1],
+                        "format": parts[2] if len(parts) == 3 else "",
+                    }
+                    parse_choice(binding, definition)
+                    choice = binding
                 except ChoiceError as exc:
                     warning = str(exc)
             elif control.tag:
@@ -88,14 +119,18 @@ class Designer:
             location = (
                 "Текст"
                 if control.part == MAIN
-                else ("Верхній колонтитул" if "/header" in control.part else "Нижній колонтитул")
+                else (
+                    "Верхній колонтитул"
+                    if "/header" in control.part
+                    else "Нижній колонтитул"
+                )
             )
             rows.append(
                 {
                     "id": slot,
                     "location": location,
                     "tag": control.tag[:100],
-                    "supported": control.supported,
+                    "supported": control.supported or convertible,
                     "choice": choice,
                     "warning": warning,
                     "before": before,
@@ -103,25 +138,48 @@ class Designer:
                     "text": "".join(t.text or "" for t in node.iter(W + "t"))[:80],
                 }
             )
-        return rows
+        return {"slots": rows, "definition": definition}
 
-    def export(self, choices, values, *, demo, test):
+    def export(self, choices, values, *, demo, test, definition=None, separate=None):
         package, slots = self._read()
-        if not isinstance(choices, dict) or not choices or not choices.keys() <= slots.keys():
-            raise ChoiceError("Призначте хоча б одне поле та перевірте відповідність шаблону.")
+        if (
+            not isinstance(choices, dict)
+            or not choices
+            or not choices.keys() <= slots.keys()
+        ):
+            raise ChoiceError(
+                "Призначте хоча б одне поле та перевірте відповідність шаблону."
+            )
         validate_values(values)
+        original = read_definition(package)
+        configured = definition is not None
+        definition = validate_definition(definition) if configured else original
         changed = set()
         for index, (slot, (control, node)) in enumerate(slots.items(), 1):
             if slot not in choices:
-                if control.tag.startswith("dg1:") and control.supported:
+                if control.tag.startswith(("dg1:", "dg2:")) and control.supported:
                     raise ChoiceError(f"Поле №{index} потребує налаштування.")
                 continue
             if not control.supported:
-                raise ChoiceError(f"Поле №{index} не підтримується.")
+                if not can_convert_to_text(node):
+                    raise ChoiceError(f"Поле №{index} не підтримується.")
+                ET.SubElement(node.find(W + "sdtPr"), W + "text")
+                changed.add(control.part)
             try:
-                choice = Choice.parse(choices[slot])
+                choice = parse_choice(choices[slot], definition)
+                if (
+                    configured
+                    and isinstance(choice, Choice)
+                    and choice.role not in definition["participants"]
+                ):
+                    raise ChoiceError("Відсутній учасник шаблону.")
                 if test:
-                    value = choice.render(slot, values, demo)
+                    prefix = runtime_prefix(
+                        choice, slot, definition, [] if separate is None else separate
+                    )
+                    value = choice.render(slot, runtime_values(values, prefix), demo)
+                    if "\n" in value or "\r" in value:
+                        node.find(W + "sdtPr/" + W + "text").set(W + "multiLine", "1")
                     replace_text(node, value)
             except ChoiceError as exc:
                 raise ChoiceError(f"Поле №{index} · {exc}") from exc
@@ -135,6 +193,8 @@ class Designer:
                 changed.add(control.part)
             if test:
                 changed.add(control.part)
+        if configured and definition != original:
+            write_definition(package, definition)
         return package.save(changed)
 
 
@@ -157,7 +217,9 @@ def example_template():
         paragraph = doc.add_paragraph(prefix)
         node = ET.SubElement(paragraph._p, W + "sdt")
         props = ET.SubElement(node, W + "sdtPr")
-        ET.SubElement(props, W + "tag").set(W + "val", Choice(role, field, fmt, case, "keep").tag)
+        ET.SubElement(props, W + "tag").set(
+            W + "val", Choice(role, field, fmt, case, "keep").tag
+        )
         ET.SubElement(props, W + "text")
         run = ET.SubElement(ET.SubElement(node, W + "sdtContent"), W + "r")
         ET.SubElement(run, W + "t").text = label

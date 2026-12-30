@@ -48,3 +48,21 @@
  .dg-pane{padding:14px}
  .dg-bar .dg-actions {justify-content:start}
 }
+.dg-def {margin-bottom:16px}
+.dg-def summary {cursor:pointer;color:var(--color-primary);font-weight:650}
+.dg-def form, #groups section {display:grid;gap:10px;margin-top:14px}
+.dg-def label {font-size:.9rem;font-weight:600}
+.dg-def label :is(.form-control,.form-select) {margin-top:4px;font-weight:400}
+.dg-def .dg-entry {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--color-border)}
+.dg-entry span {flex:1;min-width:120px}
+#groups {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:18px;align-items:start}
+#groups section {padding:16px;border-radius:8px;background:var(--color-surface-secondary);min-width:0}
+#groups h3 {font-size:1rem}
+#office-settings > label, #candidate-list label {display:block;padding:6px 0}
+#candidate-list,.dg-results {max-height:14rem;overflow:auto}
+#candidate-list label {font-weight:400;cursor:pointer}
+.dg-staff {display:grid;gap:8px;min-width:0}
+.dg-staff button {white-space:normal;text-align:left}
+.dg-results button {display:block;width:100%;margin-bottom:4px}
+.dg-staff small {overflow-wrap:anywhere}
+#groups input:placeholder-shown[data-key] {border-color:var(--color-warning)}
