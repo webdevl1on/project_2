@@ -11,7 +11,7 @@
 | № | Завдання | Гілка | Залежить від |
 | --- | --- | --- | --- |
 | 1 | [Поля з анкети](01_FIELDS.md) — виконано | `codex/reports-1-fields` | — |
-| 2 | [Ядро блоків і стилів](02_BLOCKS_CORE.md) | `codex/reports-2-blocks` | 1 |
+| 2 | [Ядро блоків і стилів](02_BLOCKS_CORE.md) — виконано | `codex/reports-2-blocks` | 1 |
 | 3 | [Макети, Т.в.о., довідник](03_STORAGE.md) | `codex/reports-3-storage` | 2 |
 | 4 | [Екран рапорту](04_SCREEN.md) | `codex/reports-4-screen` | 3 |
 | 5 | [Редактор тіла та особи](05_BODY.md) | `codex/reports-5-body` | 4 |
