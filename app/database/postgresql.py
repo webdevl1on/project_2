@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 from sqlalchemy import inspect,text
 
-REVISION='0012_position_details'
+REVISION='0013_position_tariff_text'
 
 
 def require_postgresql_schema(engine):

@@ -1,3 +1,7 @@
+import re
+from datetime import date, time, timedelta
+
+
 class PositionValidator:
 
     @staticmethod
@@ -71,6 +75,8 @@ def _title(value):
 
 
 def _extra_text(value, label, limit):
+    if isinstance(value, (date, time, timedelta)):
+        raise ValueError(f"{label}: Excel перетворив значення на дату. Задайте клітинці формат «Текстовий» і впишіть його ще раз.")
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     text = " ".join(str(value if value is not None else "").split())
@@ -81,11 +87,7 @@ def _extra_text(value, label, limit):
 
 def _tariff(value):
     text = _extra_text(value, EXTRA_LABELS["tariff"], 20)
-    if text is None:
-        return None
-    if isinstance(value, bool) or not text.isascii() or not text.isdigit() or not 1 <= int(text) <= 99:
-        raise ValueError("Тарифний розряд: ціле число від 1 до 99.")
-    return int(text)
+    return re.sub(r"\s*/\s*", "/", text) if text else None
 
 
 def validate_position(row):

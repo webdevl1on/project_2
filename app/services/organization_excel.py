@@ -193,8 +193,9 @@ def empty_template(depth=3):
               "name_accusative": "Знахідний", "name_instrumental": "Орудний", "name_locative": "Місцевий",
               "name_vocative": "Кличний", **EXTRA_LABELS}
     sheet.append([labels.get(column, f"Дочірній підрозділ {column.split('_')[-1]}") for column in columns])
-    # Text format keeps leading zeros of ВОС typed by the user.
-    sheet.column_dimensions[get_column_letter(columns.index("vos") + 1)].number_format = "@"
+    # Text format keeps leading zeros of ВОС and stops Excel turning 5/2 into a date.
+    for key in ("vos", "tariff"):
+        sheet.column_dimensions[get_column_letter(columns.index(key) + 1)].number_format = "@"
     sheet.freeze_panes = "A3"
     stream = BytesIO()
     book.save(stream)

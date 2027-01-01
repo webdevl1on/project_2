@@ -18,7 +18,7 @@
 
 ## Прочитай
 
-Результат етапів 1–2, `app/services/document_staff.py`, зразок довідника `app/routers/admin_tcc.py`, `app/services/tcc_directory.py`, `app/templates/admin/tcc*.html`; `app/services/name_cases.py`; `migrations/versions/0008–0012`, `migrations/env.py`; `app/services/backups/emergency_catalog.py`; `app/security/application.py`, `app/security/access_writes.py`; `app/templates/components/app_navigation.html`; `docs/POSTGRESQL_SETUP.md`, `tests/postgresql/`.
+Результат етапів 1–2, `app/services/document_staff.py`, зразок довідника `app/routers/admin_tcc.py`, `app/services/tcc_directory.py`, `app/templates/admin/tcc*.html`; `app/services/name_cases.py`; `migrations/versions/0008–0013`, `migrations/env.py`; `app/services/backups/emergency_catalog.py`; `app/security/application.py`, `app/security/access_writes.py`; `app/templates/components/app_navigation.html`; `docs/POSTGRESQL_SETUP.md`, `tests/postgresql/`.
 
 Готове з етапів 1–2, використовуй повторно: `validate_layout` і `default_fields` у `blocks.py`, `preview_report`, `build_template` та `export_report` (контракт у `docs/DOCUMENTS.md`, розділ «Рапорти — макет версії 1»), `person_fields` і `staff_data` у `document_staff.py`. У макеті посада адресата — це `office: {source, id}`.
 

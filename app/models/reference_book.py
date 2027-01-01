@@ -67,7 +67,6 @@ class Position(SystemTimestamps, Base):
         Index('active_staff_position_number','staff_version_id','position_number',unique=True,sqlite_where=text('annulled_at IS NULL'),postgresql_where=text('annulled_at IS NULL')),
         CheckConstraint('valid_to IS NULL OR valid_from IS NULL OR valid_to>=valid_from',name='org_position_period'),
         CheckConstraint("annulled_at IS NULL OR (annulment_reason IS NOT NULL AND length(trim(annulment_reason)) BETWEEN 1 AND 2000)",name='org_position_annul_reason'),
-        CheckConstraint('tariff IS NULL OR tariff BETWEEN 1 AND 99',name='org_position_tariff'),
     )
     org_unit_id: Mapped[int | None] = mapped_column(ForeignKey('org_units.id'),index=True)
     managed_unit_id: Mapped[int | None] = mapped_column(ForeignKey('org_units.id'))
@@ -139,7 +138,7 @@ class Position(SystemTimestamps, Base):
     )
     shpk: Mapped[str | None] = mapped_column(String(100))
     vos: Mapped[str | None] = mapped_column(String(30))
-    tariff: Mapped[int | None] = mapped_column(Integer)
+    tariff: Mapped[str | None] = mapped_column(String(20))
     persons: Mapped[list["PersonAssignment"]] = relationship(
     back_populates="position"
     )

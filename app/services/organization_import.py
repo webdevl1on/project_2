@@ -395,7 +395,9 @@ def withdrawal(db,actor,receipt_id,reason):
                 position=Repo.get(db,Position,row.position_id)
                 # Receipts created before 0012 have no optional details to restore.
                 for field in POSITION_FIELDS:
-                    if field in row.before:setattr(position,field,row.before[field])
+                    if field in row.before:
+                        value=row.before[field]
+                        setattr(position,field,str(value) if field=='tariff' and value is not None else value)
         for key in created:
             position=Repo.get(db,Position,key)
             if position.annulled_at:
