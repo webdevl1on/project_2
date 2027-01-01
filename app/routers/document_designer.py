@@ -17,18 +17,19 @@ from app.services.document_generator import InvalidTemplate
 from app.services.document_generator.catalog import (
     OPTIONS,
     ChoiceError,
+    validate_corrections,
     validate_values,
 )
 from app.services.document_generator.definition import (
     SOURCES,
     TYPES,
     parse_choice,
+    render_field,
     runtime_prefix,
-    runtime_values,
     validate_definition,
 )
 from app.services.document_generator.designer import Designer, example_template
-from app.services.document_staff import staff_data
+from app.services.document_staff import PROFILE_FIELDS, staff_data
 from app.templating import templates
 
 router = APIRouter(
@@ -44,7 +45,14 @@ def page(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="admin/document_designer.html",
-        context={"options": {**OPTIONS, "sources": SOURCES, "types": TYPES}},
+        context={
+            "options": {
+                **OPTIONS,
+                "sources": SOURCES,
+                "types": TYPES,
+                "profile_fields": sorted(PROFILE_FIELDS),
+            }
+        },
     )
 
 
@@ -100,10 +108,13 @@ class StaffLookup(BaseModel):
     query: str = Field(default="", max_length=120)
     acting: bool = False
     positions_only: bool = False
+    fields: set[str] = Field(default_factory=set, max_length=len(PROFILE_FIELDS))
 
 
 @router.post("/staff")
 def staff(lookup: StaffLookup, db: Annotated[Session, Depends(get_db)]):
+    if not lookup.fields <= PROFILE_FIELDS:
+        raise HTTPException(422, "Невідоме поле анкети.")
     try:
         data = staff_data(db, **lookup.model_dump())
     except ValueError as exc:
@@ -147,6 +158,7 @@ async def preview(request: Request):
     try:
         choice = parse_choice(payload.get("choice"), payload["definition"])
         validate_values(values)
+        corrections = validate_corrections(payload.get("corrections"))
         prefix = runtime_prefix(
             choice, slot, payload["definition"], payload.get("separate", [])
         )
@@ -158,19 +170,21 @@ async def preview(request: Request):
         ]
     }
     try:
-        result["value"] = choice.render(
-            slot, runtime_values(values, prefix), payload["demo"]
+        result["value"] = render_field(
+            choice, slot, values, payload["demo"], prefix, corrections
         )
     except ChoiceError as exc:
         result["error"] = str(exc)
-    return result
+    return JSONResponse(result, headers={"Cache-Control": "private, no-store"})
 
 
 def process(data, action, payload):
     try:
         designer = Designer(data)
         if action == "inspect":
-            return designer.describe()
+            return JSONResponse(
+                designer.describe(), headers={"Cache-Control": "private, no-store"}
+            )
         content = designer.export(
             payload.get("choices"),
             payload.get("values"),
@@ -178,6 +192,7 @@ def process(data, action, payload):
             test=action == "test",
             definition=payload.get("definition"),
             separate=payload.get("separate"),
+            corrections=payload.get("corrections"),
         )
         return download(content, action)
     except ChoiceError as exc:

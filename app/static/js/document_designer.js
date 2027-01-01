@@ -143,6 +143,13 @@
     let separate = [], sessions = new Map();
     const baseRole = role => role.replace(/^!/, "");
     const staff = async body => (await request("staff", new Blob([JSON.stringify(body)], {type:"application/json"}))).json();
+    function profileFields(role) {
+        return catalog.profile_fields.filter(code => rows.some(row => {
+            if (row.choice?.role !== baseRole(role) || row.choice.field !== code) return false;
+            const split = separate.includes(row.choice.role) && definition.sections?.[row.id] === "signature";
+            return split === role.startsWith("!");
+        }));
+    }
     function clearRole(role) {
         sessions.delete(role);
         sessions.delete("!" + role);
@@ -221,7 +228,7 @@
         box.className = "dg-staff";
         section.append(box);
         const load = (acting,person,chosen = office) => run(async () => {
-            const data = await staff({...chosen,acting,person});
+            const data = await staff({...chosen,acting,person,fields:profileFields(role)});
             replaceStaff(role,{...data,office:chosen},acting);
             edit(selected);
         });
@@ -280,12 +287,16 @@
         });
         input.onkeydown = e => { if (e.key==="Enter") search(); };
         box.append(input,button("Знайти",search),found,button("Ввести вручну",()=>{
-            const data = {...state,selected:false,values:{},recommended:state?.recommended || []};
+            const data = {...state,selected:false,warnings:{},values:{},recommended:state?.recommended || []};
             for (const [key,value] of Object.entries(state?.values || {}))
                 if (office.target && /^(position:|unit$|short$)/.test(key)) data.values[key] = value;
             replaceStaff(role,data,!!state?.acting);
             edit(selected);
         }));
+        for (const [code,warning] of Object.entries(state?.warnings || {})) {
+            if (profileFields(role).includes(code))
+                box.append(element("small",warning === "Доступ обмежено" ? catalog.fields[code].label + " · " + warning : warning));
+        }
         if (state?.values["name:nominative"])
             box.append(element("small",[state.values["rank:nominative"],state.values["name:nominative"],state.values["surname:nominative"]].filter(Boolean).join(" ")));
     }
@@ -630,7 +641,7 @@
                     for (const [role,office] of Object.entries(definition.offices || {})) {
                         if (sessions.has(role) || !rows.some(r=>r.choice?.role === role)) continue;
                         let data;
-                        try { data = await staff(office); }
+                        try { data = await staff({...office,fields:profileFields(role)}); }
                         catch (error) { failures.push(role + " · " + error.message); continue; }
                         const edits = {...values};
                         replaceStaff(role,data,false);

@@ -79,6 +79,7 @@ REGISTRY = FieldRegistry(
             for key, label in NAME_PARTS.items()
         ),
         field("rank", "Військове звання", full=variant("Повна назва", cases=True)),
+        field("rank_short", "Військове звання, скорочене", plain=variant("Ручне введення")),
         field(
             "position",
             "Посада",
@@ -87,10 +88,40 @@ REGISTRY = FieldRegistry(
         ),
         field("unit", "Підрозділ", short=variant("Скорочена назва")),
         field(
+            "birth_date",
+            "Дата народження",
+            plain=variant("Дата з анкети", register=False),
+        ),
+        field("tax_number", "РНОКПП (ІПН)", plain=variant("Номер", register=False)),
+        field(
+            "passport",
+            "Паспорт: номер",
+            plain=variant("Серія та номер", register=False),
+        ),
+        field(
+            "issued",
+            "Паспорт: ким і коли виданий",
+            plain=variant("Орган і дата видачі"),
+        ),
+        field("actual", "Адреса проживання", plain=variant("Поштова адреса")),
+        field("registration", "Адреса реєстрації", plain=variant("Поштова адреса")),
+        field(
+            "phones",
+            "Номери телефонів",
+            plain=variant("Основний перший", register=False),
+        ),
+        field(
+            "mob_date",
+            "Дата мобілізації",
+            plain=variant("Дата з анкети", register=False),
+        ),
+        field("tcc", "Ким мобілізований", plain=variant("Назва установи")),
+        field(
             "date",
             "Дата",
             digits=variant("12.03.2026", register=False),
             words=variant("12 березня 2026 року", register=False),
+            hand=variant("День від руки · __.03.2026", register=False),
         ),
         field("text", "Довільний текст", plain=variant("Ручне введення")),
     ]
@@ -156,6 +187,16 @@ ADDRESSEE = {
 }
 SAMPLES = {
     "unit": "1 рота",
+    "rank_short": "[введіть скорочене звання]",
+    "birth_date": "01.01.1990",
+    "tax_number": "0000000001",
+    "passport": "000000001",
+    "issued": "Орган 0001, 01.01.2020",
+    "actual": "м. Зразкове, вул. Прикладна, буд. 1",
+    "registration": "м. Зразкове, вул. Тестова, буд. 1",
+    "phones": "+380 00 000 00 01, +380 00 000 00 11",
+    "mob_date": "01.03.2022",
+    "tcc": "Зразковий РТЦК та СП",
     "short": "ком. роти",
     "date": "2026-03-12",
     "text": "Текст для перевірки",
@@ -240,7 +281,17 @@ class Choice:
                     label += " · скорочена"
             yield {"key": f"{self.role}:{key}", "label": label, "example": example, "part": part}
 
-    def render(self, slot, values, demo):
+    @property
+    def correction_key(self):
+        return f"{self.role}:{self.field}:{self.format}:{self.case}"
+
+    def render(self, slot, values, demo, *, correction=None):
+        result = self._format(slot, values, demo) if correction is None else correction
+        if self.register == "first":
+            return result[:1].upper() + result[1:]
+        return result if self.register == "keep" else TRANSFORMS[self.register](result)
+
+    def _format(self, slot, values, demo):
         data = {}
         for source in self.sources(slot):
             value = values.get(source["key"], source["example"] if demo else "")
@@ -266,9 +317,19 @@ class Choice:
             result = data[self.field]
             if self.format == "initial":
                 result = result[0].upper() + "."
-        if self.register == "first":
-            return result[:1].upper() + result[1:]
-        return result if self.register == "keep" else TRANSFORMS[self.register](result)
+        return result
+
+
+def validate_corrections(corrections):
+    if corrections is None:
+        return {}
+    validate_values(corrections)
+    for key in corrections:
+        parts = key.removeprefix("!").split(":") if isinstance(key, str) else []
+        if len(parts) != 4:
+            raise ChoiceError("Перевірте ключ виправлення поля.")
+        Choice(*parts, "keep")
+    return corrections
 
 
 def validate_values(values):
@@ -284,6 +345,8 @@ def format_date(value, fmt):
         day = date.fromisoformat(value)
     except ValueError:
         raise ChoiceError("Введіть чинну дату.") from None
+    if fmt == "hand":
+        return f"__.{day.month:02d}.{day.year:04d}"
     return (
         day.strftime("%d.%m.%Y")
         if fmt == "digits"

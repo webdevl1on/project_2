@@ -114,3 +114,44 @@ def test_staff_lookup_is_private(secure):
         response.status_code == 200 and "no-store" in response.headers["Cache-Control"]
     )
     assert client.post(url, json={"target": 99999}, headers=headers).status_code == 422
+
+
+def test_preview_and_export_share_corrections_and_cache_policy(secure):
+    client = secure[0]
+    headers = {"X-CSRF-Token": security.login(client, "admin")}
+    example = client.get(URL + "/example").content
+    choices = {row["id"]: row["choice"] for row in Designer(example).inspect()}
+    slot = next(iter(choices))
+    choices[slot]["register"] = "upper"
+    corrections = {"Адресат:position:full:dative": "Разове"}
+    payload = {
+        "slot": slot,
+        "choice": choices[slot],
+        "values": {},
+        "demo": False,
+        "corrections": corrections,
+    }
+    preview = client.post(URL + "/preview", json=payload, headers=headers)
+    assert preview.headers["cache-control"] == "private, no-store"
+    assert preview.json()["value"] == "РАЗОВЕ"
+    for action in ["test", "template"]:
+        response = client.post(
+            URL + "/" + action,
+            headers=headers,
+            files={"file": ("test.docx", example)},
+            data={
+                "settings": json.dumps({**payload, "demo": True, "choices": choices})
+            },
+        )
+        assert response.status_code == 200
+        assert (texts(response.content)[0] == "РАЗОВЕ") == (action == "test")
+    corrections["Адресат:position:full:dative"] = ""
+    assert (
+        client.post(URL + "/preview", json=payload, headers=headers).json()["value"]
+        == ""
+    )
+    for bad in [{"wrong": "private"}, {"Автор:date:digits:": "private\0"}]:
+        response = client.post(
+            URL + "/preview", json={**payload, "corrections": bad}, headers=headers
+        )
+        assert response.status_code == 422 and "private" not in response.text

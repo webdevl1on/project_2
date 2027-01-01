@@ -6,6 +6,7 @@ from app.models.reference_book import Rank, Position
 from app.models.staff import PersonAssignment
 from app.repositories.staff_repository import active
 from sqlalchemy import and_, case, func
+from sqlalchemy.orm import load_only
 from app.date_fields import BIRTH_DATE
 from app.utils.date_query import DateBinding
 
@@ -102,7 +103,7 @@ class PersonRepository:
                 .order_by(*orders, Person.person_id).all())
 
     @staticmethod
-    def picker_rows(db, on, *, official_only=False):
+    def picker_rows(db, on, *, official_only=False, person_columns=()):
         names=history_selection(PersonName); ranks=history_selection(PersonRank)
         query = (db.query(Person,PersonName,Rank,PersonAssignment,Position)
                .outerjoin(names,names.c.person_id==Person.person_id)
@@ -113,6 +114,8 @@ class PersonRepository:
                .outerjoin(PersonAssignment,and_(PersonAssignment.person_id==Person.person_id,
                            active(PersonAssignment,"assigned_from","assigned_to",on)))
                .outerjoin(Position,Position.position_id==PersonAssignment.staff_position_id))
+        if person_columns:
+            query = query.options(load_only(*person_columns, raiseload=True))
         if official_only:
             from app.models.staff import StaffVersion
             query = query.join(StaffVersion, StaffVersion.id==Position.staff_version_id).filter(

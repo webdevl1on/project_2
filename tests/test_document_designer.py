@@ -177,3 +177,100 @@ def test_block_context_and_separate_role_values():
     manual = {"Автор:name:dative": "Свідку"}
     assert author.render("1", manual, True) == "Свідку"
     assert receiver.render("2", manual, True) == "Олегові"
+
+
+def test_corrections_replace_formatted_value_before_register_and_never_persist():
+    choices = [
+        Choice("Автор", "full_name", "initials", "dative", register)
+        for register in ("keep", "first", "lower", "upper", "keep")
+    ]
+    choices += [
+        Choice("Автор", "full_name", "initials", "genitive", "keep"),
+        Choice("Автор", "full_name", "sign", "dative", "keep"),
+        Choice("Адресат", "full_name", "initials", "dative", "keep"),
+        Choice("Автор", "date", "hand", "", "keep"),
+        Choice("Автор", "date", "digits", "", "keep"),
+    ]
+    d = Designer(template(*[None] * len(choices)))
+    mapping = {row["id"]: vars(item) for row, item in zip(d.inspect(), choices, strict=True)}
+    definition = {
+        "participants": {"Автор": "staff", "Адресат": "staff"},
+        "parameters": {},
+    }
+    source = {"Автор:date": "2026-12-31"}
+    corrections = {
+        choices[0].correction_key: "їЖак & <склад>",
+        choices[-1].correction_key: "",
+    }
+
+    def export(test, changes=None):
+        return d.export(
+            mapping,
+            source,
+            demo=True,
+            test=test,
+            definition=definition,
+            corrections=changes,
+        )
+
+    baseline = parts(export(False))
+    filled = export(True, corrections)
+    assert texts(filled) == [
+        "їЖак & <склад>",
+        "ЇЖак & <склад>",
+        "їжак & <склад>",
+        "ЇЖАК & <СКЛАД>",
+        "їЖак & <склад>",
+        "Петренка І. М.",
+        "Іванові ПЕТРЕНКОВІ",
+        "Ковалеві О. І.",
+        "__.12.2026",
+        "",
+    ]
+    assert parts(filled)["docProps/custom.xml"] == baseline["docProps/custom.xml"]
+    assert parts(export(False, corrections)) == parts(export(False)) == baseline
+    assert all("їЖак".encode() not in part for part in baseline.values())
+    assert texts(export(True))[0] == "Петренкові І. М."
+    assert source == {"Автор:date": "2026-12-31"}
+
+
+def test_corrections_allow_unfilled_source_and_split_signature():
+    d = Designer(template(None, None))
+    item = Choice("Автор", "full_name", "sign", "nominative", "keep")
+    mapping = {row["id"]: vars(item) for row in d.inspect()}
+    signature = list(mapping)[1]
+    spec = {
+        "participants": {"Автор": "staff"},
+        "parameters": {},
+        "sections": {signature: "signature"},
+    }
+    corrections = {
+        item.correction_key: "Довільний текст",
+        "!" + item.correction_key: "",
+    }
+    result = d.export(
+        mapping,
+        {},
+        demo=False,
+        test=True,
+        definition=spec,
+        separate=["Автор"],
+        corrections=corrections,
+    )
+    assert texts(result) == ["Довільний текст", ""]
+    with pytest.raises(ChoiceError):
+        d.export(mapping, {}, demo=False, test=True, definition=spec)
+
+
+@pytest.mark.parametrize("invalid", [None, 42, "\x00", "\udfff", "я" * 4001])
+def test_invalid_correction_never_falls_back(invalid):
+    d = Designer(template(None))
+    item = Choice("Автор", "tax_number", "plain", "", "keep")
+    with pytest.raises(ChoiceError):
+        d.export(
+            {d.inspect()[0]["id"]: vars(item)},
+            {},
+            demo=True,
+            test=True,
+            corrections={item.correction_key: invalid},
+        )

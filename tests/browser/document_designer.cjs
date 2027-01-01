@@ -110,6 +110,12 @@ module.exports = async ({context, base}) => {
         await page.getByText("Адресат · Особовий склад").waitFor();
         await field("section").selectOption("address");
         await field("apply").click();
+        await page.locator("#slots button").nth(1).click();
+        await field("field").selectOption("birth_date");
+        await checkPreview("01.01.1990");
+        assert.equal(await field("case").isVisible(),false);
+        assert.equal(await field("register").isVisible(),false);
+        await field("apply").click();
         await page.locator("#slots button").nth(5).click();
         await field("section").selectOption("signature");
         await field("role").selectOption("Адресат");
@@ -120,10 +126,13 @@ module.exports = async ({context, base}) => {
         await field("mode").selectOption("manual");
         const groups = field("groups");
         await groups.getByText(/Тест Альфа/).waitFor();
+        assert.equal(await groups.getByLabel("Дата народження").inputValue(),"15.03.1993");
         await groups.getByText("Т.в.о.", {exact:true}).click();
         await groups.getByRole("button",{name:/Бета/}).click();
+        await groups.locator(".dg-staff small").filter({hasText:/Тест Бета/}).waitFor();
         // Synthetic fixture uses the same string for every grammatical case.
         await checkPreview("Т.в.о. командир відділення безпілотних комплексів");
+        assert.equal(await groups.getByLabel("Дата народження").inputValue(),"15._.1993");
         await groups.getByText("Вибрати підписанта окремо").click();
         const signer = groups.locator("section").filter({hasText:"Підписант · Адресат"});
         await signer.getByText(/Тест Бета/).first().waitFor();

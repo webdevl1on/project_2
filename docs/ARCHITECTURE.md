@@ -382,6 +382,8 @@ reset.py — CLI, services/seed_bootstrap.py — порядок/preflight/пер
 
 ## Генерація DOCX
 
+**Рапорти, етап 1.** [person_fields](../app/services/document_staff.py) групує запитані коди за категоріями ACL і перевіряє їх через `scoped` для конкретної особи. [document_fields.py](../app/repositories/document_fields.py) читає потрібні колонки одним SELECT на дозволену категорію з даними. [picker_rows](../app/repositories/person_repository.py) підтримує обмежений набір колонок особи для пошуку в конструкторі. [render_field](../app/services/document_generator/definition.py) об’єднує обробку разових виправлень для перегляду й експорту. [Контракт](DOCUMENTS.md#рапорти--поля-анкети).
+
 **Конструктор 1.3.** Адміністративний POST `/admin/document-designer/staff` через [document_staff.py](../app/services/document_staff.py) читає чинні призначення, організаційне підпорядкування та форми ПІБ. Ядро DOCX не залежить від БД. Опис 1.2 розширено необов’язковими `offices` (цільова посада та вибрані посади кандидатів) і `sections` (частини рапорту). Окремий підписант має префікс `!` у ключах значень тільки на час заповнення.
 
 **Конструктор 1.2.** [definition.py](../app/services/document_generator/definition.py) перевіряє учасників і параметри та зберігає їхній опис у властивості DOCX. `Designer.describe()` повертає опис і входження. `Designer.export()` перевіряє кожну прив’язку, форматує значення і змінює копію. POST `/admin/document-designer/inputs` будує перелік унікальних джерел для форми перевірки за тими самими правилами, що й перегляд поля. [Контракт 1.2](DOCUMENTS.md#document-generator-12).

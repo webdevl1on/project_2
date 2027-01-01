@@ -261,3 +261,15 @@ def runtime_values(values, prefix):
     if not prefix:
         return values
     return {k[1:]: v for k, v in values.items() if k.startswith(prefix)}
+
+
+def render_field(choice, slot, values, demo, prefix, corrections):
+    """Use the same effective role and final value for preview and DOCX."""
+    if isinstance(choice, Choice):
+        return choice.render(
+            slot,
+            runtime_values(values, prefix),
+            demo,
+            correction=corrections.get(prefix + choice.correction_key),
+        )
+    return choice.render(slot, values, demo)

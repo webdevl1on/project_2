@@ -4,12 +4,12 @@ from io import BytesIO
 
 from lxml import etree as ET
 
-from .catalog import Choice, ChoiceError, validate_values
+from .catalog import Choice, ChoiceError, validate_corrections, validate_values
 from .definition import (
     parse_choice,
     read_definition,
+    render_field,
     runtime_prefix,
-    runtime_values,
     validate_definition,
     write_definition,
 )
@@ -140,7 +140,17 @@ class Designer:
             )
         return {"slots": rows, "definition": definition}
 
-    def export(self, choices, values, *, demo, test, definition=None, separate=None):
+    def export(
+        self,
+        choices,
+        values,
+        *,
+        demo,
+        test,
+        definition=None,
+        separate=None,
+        corrections=None,
+    ):
         package, slots = self._read()
         if (
             not isinstance(choices, dict)
@@ -151,6 +161,7 @@ class Designer:
                 "Призначте хоча б одне поле та перевірте відповідність шаблону."
             )
         validate_values(values)
+        corrections = validate_corrections(corrections)
         original = read_definition(package)
         configured = definition is not None
         definition = validate_definition(definition) if configured else original
@@ -177,7 +188,9 @@ class Designer:
                     prefix = runtime_prefix(
                         choice, slot, definition, [] if separate is None else separate
                     )
-                    value = choice.render(slot, runtime_values(values, prefix), demo)
+                    value = render_field(
+                        choice, slot, values, demo, prefix, corrections
+                    )
                     if "\n" in value or "\r" in value:
                         node.find(W + "sdtPr/" + W + "text").set(W + "multiLine", "1")
                     replace_text(node, value)

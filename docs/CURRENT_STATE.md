@@ -14,6 +14,12 @@
 - Master зі свіжою MFA змінює режим у `/admin/backups` («Зберігання повних копій»); Admin бачить лише підсумок і прогноз видалення. Деталі — [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md#розклад-перезапуск-і-місце).
 - Перевірено в Linux: `python -m pytest tests/` на SQLite — 1454 passed, 132 skipped (разом із Document Generator 1.0); нові `tests/test_backup_retention.py` і HTTP-тест у `tests/test_backup_http.py`; JS-тести пройшли. Не перевірено: PostgreSQL-тести (`tests/postgresql/test_backups.py` оновлено під нову поведінку), видалення під реальними NTFS ACL на Windows, стилізований вигляд панелі (вміст і JS перевірено в Chromium без CDN-стилів).
 
+## Рапорти — етап 1
+
+[Поля анкети](DOCUMENTS.md#рапорти--поля-анкети) доступні в чинному конструкторі. Скорочене звання заповнюють вручну. Перегляд і експорт підтримують разові виправлення через API. Чинний маршрут вимагає Admin через [require_admin](../app/security/admin.py). Правила доступу не змінено.
+
+На синтетичних даних SQLite перевірено [читання й ACL](../tests/test_document_fields.py), [виправлення та повторне використання шаблону](../tests/test_document_designer.py) і [HTTP](../tests/test_document_designer_http.py). У [Chromium](../tests/browser/document_designer.cjs) перевірено повну й неповну дати народження при зміні особи. Не перевірено на PostgreSQL та в Microsoft Word.
+
 ## Document Generator 1.3
 
 [Адресат і підписант](DOCUMENTS.md#document-generator-13--адресат-і-підписант) підтримують штатні призначення, вибрані вручну посади кандидатів на ТВО, пошук, ручні значення й відокремлення підпису від адресата. Без кадрових записів про ТВО. Довідник частини відкладено.
