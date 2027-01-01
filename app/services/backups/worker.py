@@ -104,7 +104,9 @@ def run_once(backup):
             if job['operation']=='emergency':
                 from .retention import apply_excel
                 try:apply_excel(backup)
-                except Exception:backup.alert('EMERGENCY_RETENTION_FAILED')
+                except Exception as error:
+                    code=str(error)
+                    backup.alert(code if code.startswith('EMERGENCY_RETENTION_') else 'EMERGENCY_RETENTION_FAILED')
         except Exception as error:
             code=str(error) if isinstance(error,ValueError) and str(error).startswith(('BACKUP_','EMERGENCY_','USB_','STORAGE_')) else 'BACKUP_JOB_FAILED'
             retry=job['attempts']<2 and code!='BACKUP_AUTHORIZATION_EXPIRED'

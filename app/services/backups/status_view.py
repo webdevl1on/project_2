@@ -50,7 +50,7 @@ def public_event(event):
     code = error_code(event.get('code'))
     if code:
         data['code'] = code
-    data['details'] = {key: value for key, value in fields(event.get('details', {}), 'files', 'size', 'restore_seconds').items()
+    data['details'] = {key: value for key, value in fields(event.get('details', {}), 'files', 'size', 'restore_seconds', 'skipped').items()
                        if type(value) in (int, float)}
     return data
 

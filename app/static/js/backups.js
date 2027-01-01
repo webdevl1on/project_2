@@ -24,6 +24,9 @@
     BACKUP_JOB_FAILED: 'Не вдалося завершити завдання. Перевірте журнал резервування.',
     BACKUP_RETENTION_FAILED: 'Не вдалося видалити застарілі копії. Перевірте дозволи NTFS і журнал резервування.',
     EMERGENCY_RETENTION_FAILED: 'Не вдалося видалити застарілі версії Excel. Перевірте дозволи NTFS і журнал резервування.',
+    EMERGENCY_RETENTION_EXTRA_FILES: 'Стару версію Excel пропущено: у її теці є сторонні файли (наприклад, ~$… від відкритої книги Excel). Закрийте Excel; сторонні файли можна видалити вручну.',
+    EMERGENCY_RETENTION_LOCKED: 'Стару версію Excel пропущено: файл зайнятий (відкритий в Excel або іншою програмою). Закрийте його — версію буде видалено наступного разу.',
+    EMERGENCY_RETENTION_UNSAFE_PATH: 'Стару версію Excel пропущено: замість теки знайдено посилання або файл. Перевірте теку Excel вручну.',
   };
   const expired = 'Прострочено — worker не підхопив завдання за 5 хв (перевірте, що завдання Project2-Backup увімкнене)';
   const errorText = code => Object.hasOwn(errors, code) ? errors[code]
@@ -227,7 +230,8 @@
   let retentionDirty = false;
 
   const cleanup = (event, noun) => event ? event.at_kyiv + ' · ' + (labels[event.result] || event.result) +
-    (event.details?.files != null ? ` · видалено ${event.details.files} ${noun} · ${size(event.details.size)}` : '') : 'Ще не виконувалася';
+    (event.details?.files != null ? ` · видалено ${event.details.files} ${noun} · ${size(event.details.size)}` : '') +
+    (event.details?.skipped ? ` · пропущено ${event.details.skipped}` + (event.code ? ' — ' + errorText(event.code) : '') : '') : 'Ще не виконувалася';
 
   function renderRetention() {
     const r = state.retention;

@@ -174,14 +174,68 @@ def test_apply_excel_removes_version_folder_and_index_but_not_documents(engine, 
         engine.ring.save(engine.config.root / 'emergency' / (record['id'] + '.json'), record)
     (engine.config.emergency_root / odd['path'] / 'unexpected.txt').write_text('keep')
     retention.save_policy(engine, {**POLICY, 'excel_weekly_weeks': 1}, 1)
-    with pytest.raises(ValueError, match='EMERGENCY_RETENTION_FAILED'):
+    with pytest.raises(ValueError, match='^EMERGENCY_RETENTION_EXTRA_FILES$'):
         retention.apply_excel(engine)
-    assert (engine.config.emergency_root / odd['path'] / 'unexpected.txt').exists()
+    # The foreign-file folder is skipped whole; the other old version is still removed.
+    odd_folder = engine.config.emergency_root / odd['path']
+    assert sorted(p.name for p in odd_folder.iterdir()) == sorted([*BOOKS, 'manifest.json', 'unexpected.txt'])
     remaining = {r['id'] for r in engine.store.records('emergency')}
-    assert new['id'] in remaining and odd['id'] in remaining and documents.exists()
+    assert remaining == {new['id'], odd['id']} and documents.exists()
+    event = engine.store.events()[-1]
+    assert event['result'] == 'FAILED' and event['code'] == 'EMERGENCY_RETENTION_EXTRA_FILES'
+    assert event['details']['files'] == 1 and event['details']['skipped'] == 1
     (engine.config.emergency_root / odd['path'] / 'unexpected.txt').unlink()
     retention.apply_excel(engine)
     assert {r['id'] for r in engine.store.records('emergency')} == {new['id']}
     assert not (engine.config.emergency_root / old['path']).exists() and (engine.config.emergency_root / new['path']).is_dir()
     assert documents.read_bytes() == b'pdf'
     assert engine.store.events()[-1]['details']['target'] == 'excel'
+
+
+def _excel_versions(engine, tmp_path, *ages):
+    from dataclasses import replace
+    from app.services.backups.emergency import BOOKS
+    engine.config = replace(engine.config, emergency_root=tmp_path / 'emergency')
+    (engine.config.root / 'emergency').mkdir(exist_ok=True)
+    records = [excel(age) for age in ages]
+    for record in records:
+        folder = engine.config.emergency_root / record['path']
+        folder.mkdir(parents=True)
+        for name in (*BOOKS, 'manifest.json'):
+            (folder / name).write_bytes(b'x' * 5)
+        engine.ring.save(engine.config.root / 'emergency' / (record['id'] + '.json'), record)
+    retention.save_policy(engine, {**POLICY, 'excel_weekly_weeks': 1}, 1)
+    return records
+
+
+def test_locked_excel_file_skips_only_that_version_and_is_retried_later(engine, tmp_path, monkeypatch):
+    from pathlib import Path
+    new, locked, old = _excel_versions(engine, tmp_path, timedelta(hours=1), timedelta(days=60), timedelta(days=90))
+    original = Path.unlink
+    def unlink(self, *args, **kwargs):
+        if locked['id'] in str(self):
+            raise PermissionError(32, 'in use')
+        return original(self, *args, **kwargs)
+    monkeypatch.setattr(Path, 'unlink', unlink)
+    with pytest.raises(ValueError, match='^EMERGENCY_RETENTION_LOCKED$'):
+        retention.apply_excel(engine)
+    assert {r['id'] for r in engine.store.records('emergency')} == {new['id'], locked['id']}
+    monkeypatch.setattr(Path, 'unlink', original)
+    assert retention.apply_excel(engine)['deleted'] == 1
+    assert {r['id'] for r in engine.store.records('emergency')} == {new['id']}
+
+
+def test_delete_pending_folder_is_retried(engine, tmp_path, monkeypatch):
+    from pathlib import Path
+    new, old = _excel_versions(engine, tmp_path, timedelta(hours=1), timedelta(days=60))
+    monkeypatch.setattr(retention.time, 'sleep', lambda seconds: None)
+    original = Path.rmdir
+    calls = []
+    def rmdir(self):
+        calls.append(self)
+        if len(calls) < 3:
+            raise OSError(145, 'directory not empty')
+        return original(self)
+    monkeypatch.setattr(Path, 'rmdir', rmdir)
+    assert retention.apply_excel(engine)['deleted'] == 1 and len(calls) == 3
+    assert not (engine.config.emergency_root / old['path']).exists()

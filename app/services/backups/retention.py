@@ -7,6 +7,7 @@ used by queued/running jobs or anything on the external replica.
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import re
+import time
 
 from app.database.maintenance import database_lease
 from .store import key, now, stamp
@@ -144,39 +145,75 @@ def plan_excel(records, policy, at=None):
     return keep, [record for _, record in valid if record['id'] not in keep]
 
 
+def _remove_version(folder, names):
+    """Delete one Excel version folder or leave it untouched; returns (bytes, None) or (0, code)."""
+    if folder.is_symlink() or folder.exists() and not folder.is_dir():
+        return 0, 'EMERGENCY_RETENTION_UNSAFE_PATH'
+    if not folder.exists():
+        return 0, None
+    # Check before deleting anything: a folder with foreign files (an Excel lock file ~$…,
+    # desktop.ini, a manual copy) is skipped whole instead of being half-removed.
+    present = {item.name for item in folder.iterdir()}
+    if present - set(names) or any((folder / name).is_symlink() for name in present):
+        return 0, 'EMERGENCY_RETENTION_EXTRA_FILES'
+    size = 0
+    try:
+        for name in names:
+            file = folder / name
+            if file.is_file():
+                length = file.stat().st_size
+                file.unlink()
+                size += length
+        for attempt in range(5):
+            try:
+                folder.rmdir()
+                break
+            except OSError:
+                # Windows keeps a deleted file "delete pending" while an antivirus or
+                # indexer still holds it; the empty folder can be removed moments later.
+                if attempt == 4 or not folder.exists():
+                    raise
+                time.sleep(0.5)
+    except PermissionError:
+        return size, 'EMERGENCY_RETENTION_LOCKED'
+    except OSError as error:
+        return size, 'EMERGENCY_RETENTION_FAILED_' + (re.sub('[^A-Za-z0-9]', '', type(error).__name__)[:40] or 'Error')
+    return size, None
+
+
 def apply_excel(backup, *, actor=None):
-    """Remove old Excel version folders (books + manifest only); cumulative documents stay."""
+    """Remove old Excel version folders (books + manifest only); cumulative documents stay.
+
+    A version that cannot be removed is skipped and reported; the others are still rotated.
+    """
     from .emergency import BOOKS
     removed = []
+    skipped = []
     size = 0
     try:
         if not backup.config.emergency_root:
-            return {'deleted': 0, 'size': 0}
+            return {'deleted': 0, 'size': 0, 'skipped': 0}
         _, delete = plan_excel(backup.store.records('emergency'), load_policy(backup))
         excel_root = backup.config.emergency_root / 'Excel'
         for record in delete:
             folder = excel_root / EXCEL_VERSION.fullmatch(record['path']).group(1)
-            if folder.is_symlink() or folder.exists() and not folder.is_dir():
-                raise ValueError('EMERGENCY_RETENTION_UNSAFE_PATH')
-            for name in (*BOOKS, 'manifest.json'):
-                file = folder / name
-                if file.is_symlink():
-                    raise ValueError('EMERGENCY_RETENTION_UNSAFE_PATH')
-                if file.is_file():
-                    size += file.stat().st_size
-                    file.unlink()
-            if folder.exists():
-                folder.rmdir()  # Fails on unexpected extra files: nothing unknown is removed.
+            freed, code = _remove_version(folder, (*BOOKS, 'manifest.json'))
+            size += freed
+            if code:
+                skipped.append(code)
+                continue
             (backup.config.root / 'emergency' / (record['id'] + '.json')).unlink(missing_ok=True)
             removed.append(record['id'])
     except Exception:
-        backup.store.event('retention', 'FAILED', actor=actor, code='EMERGENCY_RETENTION_FAILED',
-                           details={'files': len(removed), 'size': size, 'removed': removed, 'target': 'excel'})
-        raise ValueError('EMERGENCY_RETENTION_FAILED') from None
+        skipped.append('EMERGENCY_RETENTION_FAILED')
+    details = {'files': len(removed), 'size': size, 'removed': removed, 'target': 'excel', 'skipped': len(skipped)}
+    if skipped:
+        code = skipped[0]
+        backup.store.event('retention', 'FAILED', actor=actor, code=code, details=details)
+        raise ValueError(code)
     if removed:
-        backup.store.event('retention', 'SUCCESS', actor=actor,
-                           details={'files': len(removed), 'size': size, 'removed': removed, 'target': 'excel'})
-    return {'deleted': len(removed), 'size': size}
+        backup.store.event('retention', 'SUCCESS', actor=actor, details=details)
+    return {'deleted': len(removed), 'size': size, 'skipped': 0}
 
 
 def preview(backup, records, jobs):
