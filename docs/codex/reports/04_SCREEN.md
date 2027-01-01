@@ -20,6 +20,19 @@
 
 Результат етапів 1–3; макети [02](img/02-stvorennia.png), [03](img/03-redaguvannia-maketa.png), [04](img/04-zapamiataty-tvo.png), [05](img/05-mezha.png), [06](img/06-meniu.png), [07](img/07-adresat-tvo.png), [08](img/08-adresat-vakant.png), [09](img/09-bloky.png), [10](img/10-pidpysant.png); `docs/UI_DESIGN_SYSTEM.md`, `app/templates/layouts/base.html`, `app/templates/components/app_navigation.html`, `app/static/js/document_designer.js`, `app/services/person_picker.py`.
 
+Готове з етапу 3, використовуй повторно: маршрути `/admin/reports/layouts`, `/acting`, `/resolve`, `/officials` (контракт у `docs/DOCUMENTS.md`, розділ «Рапорти — макети та адресати»), `Addresses` у `app/services/report_addresses.py`, `StaffRoster` у `document_staff.py`. Макет редагують через `update` з `revision`; 409 не повинен губити введене.
+
+## Паралельна робота
+
+Одночасно в `claude/cool-babbage-kcf0up` виправляють анкету, події, `/person-positions`, вхід, адреси й формат дат. Щоб не було конфліктів:
+
+- міграцій і моделей на цьому етапі не додавай: схеми етапу 3 досить;
+- не змінюй `app/templates/person*`, `app/templates/event*`, `app/templates/mfa.html`, `app/static/js/profile_dates.js`, `table_*.js`, `column_*.js`, `geography.js`;
+- поле «Номер жетона» в `document_generator/catalog.py` і `document_staff.py` додає інший виконавець, перелік полів бери з каталогу, а не списком у JS;
+- дати користувач бачить лише як `дд.мм.рррр`; звичайне `input type="date"` без `profile_dates.js` не використовуй.
+
+Перед комітом виконай `git fetch` і влий актуальну `origin/claude/cool-babbage-kcf0up` у свою гілку, потім повтори тести.
+
 ## Вимоги
 
 ### 1. Каркас
