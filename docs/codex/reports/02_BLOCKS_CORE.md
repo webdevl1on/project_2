@@ -20,6 +20,8 @@
 
 `00_PLAN.md` (таблиця стилів), `app/services/document_generator/` повністю, `tests/test_document_generator.py`, `tests/test_document_designer.py`, [стилі](img/15-styli.png), [блоки](img/09-bloky.png).
 
+Готове з етапу 1, використовуй повторно: `render_field` у `definition.py`, `Choice.correction_key` і `validate_corrections` у `catalog.py`, формат дати `hand`, `person_fields` у `app/services/document_staff.py`. Виправлення передаються словником `corrections`.
+
 ## Вимоги
 
 ### 1. Опис рапорту
