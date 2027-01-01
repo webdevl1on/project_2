@@ -207,6 +207,18 @@ class ChoiceError(ValueError):
     """Safe feedback for a single invalid choice or missing source."""
 
 
+def validate_role(role):
+    if (
+        not isinstance(role, str)
+        or not role[:1].isalnum()
+        or not re.fullmatch(r"[\w][\w ’'ʼ.()-]{0,21}", role)
+        or role.strip() != role
+    ):
+        raise ChoiceError(
+            "Назва учасника має містити від 1 до 22 символів і починатися з літери або цифри."
+        )
+
+
 @dataclass(frozen=True)
 class Choice:
     role: str
@@ -218,14 +230,7 @@ class Choice:
     def __post_init__(self):
         if not all(isinstance(value, str) for value in vars(self).values()):
             raise ChoiceError("Перевірте параметри поля.")
-        if (
-            not self.role[:1].isalnum()
-            or not re.fullmatch(r"[\w][\w ’'ʼ.()-]{0,21}", self.role)
-            or self.role.strip() != self.role
-        ):
-            raise ChoiceError(
-                "Назва учасника має містити від 1 до 22 символів і починатися з літери або цифри."
-            )
+        validate_role(self.role)
         formats = CATALOG.get(self.field, {}).get("formats", {})
         item = formats.get(self.format)
         if (
