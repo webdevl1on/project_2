@@ -229,9 +229,9 @@ async def change_assignment_state(request:Request,key:int,db:Session=Depends(get
 @router.post('/staff/positions/{key}/correct')
 async def correct_position(request:Request,key:int,db:Session=Depends(get_db)):
     try:
-        from app.services.staff_service import POSITION_ATTRIBUTES
+        from app.validators.position_validator import POSITION_FIELDS
         form=await request.form()
-        values={name:form[name] for name in POSITION_ATTRIBUTES if name in form}
+        values={name:form[name] for name in POSITION_FIELDS if name in form}
         StaffService.correct_position(db,key,int(form['revision']),values)
         return RedirectResponse('/admin/staff?'+urlencode({'version_id':position_version_id(db,key),'message':'Реквізити посади виправлено.'}),303)
     except (ValueError,KeyError) as error:return form_failure(request,error)

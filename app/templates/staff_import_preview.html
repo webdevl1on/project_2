@@ -7,6 +7,8 @@
 <dt>Кількість посад</dt><dd>{{ preview.positions|length }}</dd><dt>Кількість підрозділів</dt><dd>{{ preview.units }}</dd></dl>{% endif %}
 {% for message in preview.errors %}<div class="alert alert-danger" role="alert">{{ message }}</div>{% endfor %}
 {% for message in preview.warnings %}<div class="alert alert-warning">{{ message }}</div>{% endfor %}
+{% if preview.positions %}<details class="mb-3"><summary>Переглянути посади</summary><div class="table-responsive"><table class="table table-sm"><thead><tr><th>№</th><th>Підрозділ</th><th>Коротка посада</th><th>ШПК</th><th>ВОС</th><th>Тариф</th></tr></thead><tbody>
+{% for p in preview.positions %}<tr><td>{{ p.position_number }}</td><td>{{ p.unit_short }}</td><td>{{ p.name_short }}</td><td>{{ p.shpk or '—' }}</td><td>{{ p.vos or '—' }}</td><td>{{ p.tariff or '—' }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
 <p>Під час завантаження всі посади будуть вакантними. Попередні версії та призначення не змінюються.</p>
 {% if token %}<form method="post" action="/staff/import/confirm"><input type="hidden" name="csrf" value="{{ security_csrf|default('') }}"><input type="hidden" name="token" value="{{ token }}"><button class="btn btn-primary" type="submit">Підтвердити завантаження</button></form>{% endif %}
 <a href="/admin/staff{% if preview.structure_id %}?structure_id={{ preview.structure_id }}{% endif %}" class="btn btn-outline-secondary mt-3">Повернутися</a><a href="/admin/staff{% if preview.structure_id %}?structure_id={{ preview.structure_id }}{% endif %}" class="btn btn-outline-secondary mt-3">Явно закрити попередню версію</a>

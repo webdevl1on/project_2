@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, UTC
 from zoneinfo import ZoneInfo
 from app.repositories.staff_repository import StaffRepository, active
 from app.repositories.person_repository import PersonRepository
-from app.validators.position_validator import POSITION_ATTRIBUTES, validate_position
+from app.validators.position_validator import POSITION_FIELDS, validate_position
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
@@ -159,7 +159,7 @@ class StaffService:
         with write_unit(db):
             record=checked(db, Position, key, revision)
             if record.annulled_at:raise ValueError('Анульовані реквізити посади зберігаються незмінними.')
-            current={name: getattr(record,name) for name in POSITION_ATTRIBUTES}
+            current={name: getattr(record,name) for name in POSITION_FIELDS}
             if set(values) - set(current):
                 raise ValueError("Можна виправити лише реквізити конкретної посади, без зміни версії.")
             current.update(values)

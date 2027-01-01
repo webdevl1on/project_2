@@ -2,7 +2,8 @@
 from datetime import date
 from openpyxl import load_workbook
 from zipfile import ZipFile, BadZipFile
-from app.validators.position_validator import POSITION_ATTRIBUTES, validate_position
+from app.validators.position_validator import (POSITION_ATTRIBUTES, POSITION_EXTRA, POSITION_FIELDS, header_key,
+                                               missing_extra_warnings, validate_position)
 from app.repositories.staff_repository import StaffRepository
 from app.models.staff import StaffStructure, StaffVersion
 from app.models.reference_book import Position
@@ -28,23 +29,26 @@ def read_positions(source):
     try:
         if "positions" not in book.sheetnames: raise ValueError("Аркуш positions відсутній.")
         sheet=book["positions"]
-        header=[str(value or "").strip().lower().replace(" ","_").replace("-","_") for value in next(sheet.iter_rows(values_only=True),())]
+        header=[header_key(value) for value in next(sheet.iter_rows(values_only=True),())]
         if len([value for value in header if value])!=len(set(value for value in header if value)):
             raise ValueError("Повторні назви колонок Excel.")
         missing=set(POSITION_ATTRIBUTES)-set(header)
         if missing: raise ValueError("Відсутні колонки: "+", ".join(sorted(missing)))
+        ignored=[value for value in header if value and value not in POSITION_FIELDS and value!="parent" and not value.startswith("child_")]
         # Row 2 is explanatory in the repository's established workbook format.
         for number,values in enumerate(sheet.iter_rows(min_row=3,values_only=True),3):
             if not any(value is not None and str(value).strip() for value in values): continue
             try:
-                row=validate_position(dict(zip(header,values)))
+                row={**dict.fromkeys(POSITION_EXTRA),**validate_position(dict(zip(header,values)))}
                 if row["position_number"] in seen: raise ValueError("Повторний номер посади.")
                 seen.add(row["position_number"]); rows.append(row)
             except ValueError as error: errors.append(f"Рядок {number}: {error}")
         if not rows: errors.append("Немає коректних посад для імпорту.")
     finally: book.close()
-    return {"positions":rows,"errors":errors,"units":len({row["unit_short"] for row in rows}),
-            "warnings":["Підрозділи визначено за unit_short; окремих ієрархічних кодів підрозділів у цьому форматі немає."]}
+    warnings=["Підрозділи визначено за unit_short; окремих ієрархічних кодів підрозділів у цьому форматі немає."]
+    if ignored: warnings.append("Ці колонки не розпізнано, їхні дані не буде завантажено: "+", ".join(ignored)+".")
+    warnings+=missing_extra_warnings(header,rows)
+    return {"positions":rows,"errors":errors,"units":len({row["unit_short"] for row in rows}),"warnings":warnings}
 
 
 def preview_import(db, source, structure_id, name, start, end, current):

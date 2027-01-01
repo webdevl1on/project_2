@@ -65,7 +65,7 @@ def test_catalogue_covers_all_displayable_mapped_attributes():
         actual = {column.name for column in inspect(model).columns} - excluded
         assert actual <= covered, (model.__name__, actual - covered)
     assert {field.key for field in FIELDS.values() if field.group == "events"} == {"event_on_date"}
-    assert len([f for f in FIELDS.values() if f.group not in ("medical","injuries","awards","tasks","dna","events")]) == 55
+    assert len([f for f in FIELDS.values() if f.group not in ("medical","injuries","awards","tasks","dna","events")]) == 58
     assert set(PERSON_POSITIONS_FIELDS) == set(FIELDS)
 
 

@@ -21,7 +21,7 @@ def seed_ranks(db):
 def seed_positions(db, excel_path, *, version_name, valid_from, valid_to=None, structure_code="main"):
     from app.models.staff import StaffStructure, StaffVersion
     from app.services.staff_import import preview_import, insert_prepared, read_positions
-    from app.services.staff_service import POSITION_ATTRIBUTES
+    from app.validators.position_validator import POSITION_FIELDS
     structure = db.query(StaffStructure).filter_by(code=structure_code).one_or_none()
     if structure is None:
         structure=StaffStructure(code=structure_code,name=structure_code)
@@ -30,7 +30,7 @@ def seed_positions(db, excel_path, *, version_name, valid_from, valid_to=None, s
     if existing:
         data=read_positions(excel_path)
         if data["errors"]: raise ValueError("; ".join(data["errors"]))
-        stored=[{key:getattr(position,key) for key in POSITION_ATTRIBUTES} for position in
+        stored=[{key:getattr(position,key) for key in POSITION_FIELDS} for position in
                 db.query(Position).filter_by(staff_version_id=existing.id).order_by(Position.position_number)]
         if existing.valid_from!=valid_from or existing.valid_to!=valid_to or stored!=sorted(data["positions"],key=lambda row:row["position_number"]):
             raise ValueError("Версія вже існує з іншими даними; автоматичне перезаписування заборонено.")

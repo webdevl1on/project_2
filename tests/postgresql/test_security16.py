@@ -54,7 +54,7 @@ def test_real_emergency_consistent_versions_and_source_is_unchanged(prepared,tmp
         assert 'files' not in record and record['file_count']==2
         record=emergency.load_manifest(backup,record)
         emergency.verify(backup,record)
-        assert len(record['books'])==3 and record['files'] and record['revision'].startswith('0011_')
+        assert len(record['books'])==3 and record['files'] and record['revision'].startswith('0012_')
         assert (backup.config.emergency_root/record['path']/'manifest.json').exists()
     from openpyxl import load_workbook
     book=load_workbook(backup.config.emergency_root/records[0]['path']/emergency.BOOKS[0])

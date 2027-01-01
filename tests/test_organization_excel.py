@@ -5,7 +5,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 from app.services.organization_excel import read_positions, empty_template, MAX_INPUT_BYTES
-from app.validators.position_validator import POSITION_ATTRIBUTES
+from app.validators.position_validator import POSITION_ATTRIBUTES, POSITION_FIELDS
 
 
 def position(number=27, name="Командир відділення"):
@@ -149,7 +149,7 @@ def test_template_has_six_dynamic_children_and_explanatory_second_row():
     try:
         ws = book["positions"]
         header = [cell.value for cell in ws[1]]
-        assert header == ["parent", *[f"child_{i}" for i in range(1, 7)], *POSITION_ATTRIBUTES]
+        assert header == ["parent", *[f"child_{i}" for i in range(1, 7)], *POSITION_FIELDS]
         assert ws.max_row == 2
         assert ws[2][0].value == "Вибраний кореневий підрозділ"
     finally:

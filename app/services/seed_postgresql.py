@@ -71,12 +71,12 @@ def seed(db,*,dry_run=True,names=None,tcc=None,geography=None,staff_excel=None,v
             if not version_name or not valid_from:raise ValueError('Штат потребує назви й точної дати початку.')
             from app.services.staff_import import read_positions,preview_import
             from app.seeds.seed_reference import seed_positions
-            from app.validators.position_validator import POSITION_ATTRIBUTES
+            from app.validators.position_validator import POSITION_FIELDS
             parsed=read_positions(staff_excel);report['errors']+=parsed['errors']
             structure=db.scalar(select(StaffStructure).where(StaffStructure.code==structure_code))
             existing=db.scalar(select(StaffVersion).where(StaffVersion.staff_structure_id==structure.id,StaffVersion.name==version_name)) if structure else None
             if existing:
-                stored=[{key:getattr(p,key) for key in POSITION_ATTRIBUTES} for p in db.scalars(select(Position).where(Position.staff_version_id==existing.id).order_by(Position.position_number))]
+                stored=[{key:getattr(p,key) for key in POSITION_FIELDS} for p in db.scalars(select(Position).where(Position.staff_version_id==existing.id).order_by(Position.position_number))]
                 if existing.valid_from!=valid_from or existing.valid_to!=valid_to or stored!=sorted(parsed['positions'],key=lambda r:r['position_number']):report['conflicts']+=1
                 else:report['existing']+=1+len(stored)
             else:

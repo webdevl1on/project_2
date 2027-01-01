@@ -151,10 +151,10 @@ def require_complete_mapping(db,unit_id,on):
 @actor_operation
 def page_data(db,actor_id,scope_id,on):
     authorize(db,actor_id,'view',scope_id);context=snapshot(db,scope_id,on)
-    from app.validators.position_validator import POSITION_ATTRIBUTES
+    from app.validators.position_validator import POSITION_FIELDS
     from app.services.person_picker import person_options
     names={person['id']:person['label'] for person in person_options(db,on)}
-    def pos(p):return {'id':p.position_id,'version_id':p.staff_version_id,'number':p.position_number,'unit_id':p.org_unit_id,'managed_unit_id':p.managed_unit_id,'revision':p.revision,'values':{key:getattr(p,key) for key in POSITION_ATTRIBUTES}}
+    def pos(p):return {'id':p.position_id,'version_id':p.staff_version_id,'number':p.position_number,'unit_id':p.org_unit_id,'managed_unit_id':p.managed_unit_id,'revision':p.revision,'values':{key:getattr(p,key) for key in POSITION_FIELDS}}
     result={'selected':context['selected'],'owner':context['owner'],'on':on.isoformat(),'units':context['nodes'],
         'structures':[{'id':s.id,'name':s.name,'org_unit_id':s.org_unit_id,'revision':s.revision} for s in Repo.all_structures(db)],
         'versions':[{'id':v.id,'name':v.name,'structure_id':v.staff_structure_id,'valid_from':v.valid_from.isoformat(),'valid_to':v.valid_to.isoformat() if v.valid_to else None,'revision':v.revision} for v in Repo.all_versions(db)],

@@ -120,7 +120,7 @@ async function main() {
             await checkbox.uncheck();
             assert.equal(await positionGroup.locator("[data-column-choice]:checked").count(), 0);
             await checkbox.check();
-            assert.equal(await positionGroup.locator("[data-column-choice]:checked").count(), 11);
+            assert.equal(await positionGroup.locator("[data-column-choice]:checked").count(), 14);
             await checkbox.uncheck();
             assert.equal(await visibleHeaders(), 13); // Draft does not change the table yet.
             await choice("position_number").check();

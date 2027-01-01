@@ -11,8 +11,10 @@ from zipfile import ZipFile
 from unicodedata import normalize
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.utils import get_column_letter
 
-from app.validators.position_validator import POSITION_ATTRIBUTES, validate_position
+from app.validators.position_validator import (EXTRA_LABELS, POSITION_ATTRIBUTES, POSITION_EXTRA, POSITION_FIELDS,
+                                               header_key, missing_extra_warnings, validate_position)
 
 MAX_INPUT_BYTES = 5 * 1024 * 1024
 MAX_EXPANDED_BYTES = 50 * 1024 * 1024
@@ -51,8 +53,7 @@ def _content(source):
 
 
 def _headers(sheet):
-    header = [str(value or "").strip().lower().replace(" ", "_").replace("-", "_")
-              for value in next(sheet.iter_rows(values_only=True), ())]
+    header = [header_key(value) for value in next(sheet.iter_rows(values_only=True), ())]
     while header and not header[-1]:
         header.pop()
     if not header or any(not name for name in header):
@@ -64,7 +65,7 @@ def _headers(sheet):
         raise ValueError("Відсутні колонки: " + ", ".join(sorted(missing)))
     children = []
     for name in header:
-        if name in POSITION_ATTRIBUTES or name == "parent":
+        if name in POSITION_FIELDS or name == "parent":
             continue
         metadata=re.fullmatch(r'child_([1-9][0-9]{0,4})_(kind|level)',name)
         if metadata:
@@ -141,7 +142,7 @@ def read_positions(source, root_name):
             except (ValueError, TypeError, KeyError) as error:
                 position_errors.append(str(error))
                 position={key:value if value is None or isinstance(value,(str,int,float,bool)) else str(value)
-                          for key in POSITION_ATTRIBUTES for value in [record.get(key)]}
+                          for key in POSITION_FIELDS if key in record for value in [record[key]]}
             path, keys, row_errors = _path(record, path_columns)
             row_errors.extend(position_errors)
             if keys[0] and keys[0] != selected_key:
@@ -170,6 +171,7 @@ def read_positions(source, root_name):
             for row in group[1:]:
                 row["duplicate_of"] = first
                 warnings.append(f"Рядок {row['row_number']}: точний повтор рядка {first}; не створюйте другу посаду.")
+    warnings.extend(missing_extra_warnings(header, [row["position"] for row in rows if row["position_valid"]]))
     errors.extend(f"Рядок {row['row_number']}: {message}" for row in rows for message in row["errors"])
     if not any(row['position_valid'] for row in rows):
         errors.append("Немає коректних посад для імпорту.")
@@ -178,19 +180,21 @@ def read_positions(source, root_name):
 
 def empty_template(depth=3):
     """Return the established workbook with arbitrary contiguous child_N slots."""
-    if type(depth) is not int or not 0 <= depth <= 16384 - len(POSITION_ATTRIBUTES) - 1:
+    if type(depth) is not int or not 0 <= depth <= 16384 - len(POSITION_FIELDS) - 1:
         raise ValueError("Глибина шаблону має бути невід’ємним цілим числом у межах Excel.")
     book = Workbook()
     sheet = book.active
     sheet.title = "positions"
-    columns = ["parent", *[f"child_{number}" for number in range(1, depth + 1)], *POSITION_ATTRIBUTES]
+    columns = ["parent", *[f"child_{number}" for number in range(1, depth + 1)], *POSITION_FIELDS]
     sheet.append(columns)
     labels = {"parent": "Вибраний кореневий підрозділ", "position_number": "Номер посади",
               "code": "Код", "unit_short": "Коротка назва підрозділу", "name_short": "Коротка назва посади",
               "name_nominative": "Називний", "name_genitive": "Родовий", "name_dative": "Давальний",
               "name_accusative": "Знахідний", "name_instrumental": "Орудний", "name_locative": "Місцевий",
-              "name_vocative": "Кличний"}
+              "name_vocative": "Кличний", **EXTRA_LABELS}
     sheet.append([labels.get(column, f"Дочірній підрозділ {column.split('_')[-1]}") for column in columns])
+    # Text format keeps leading zeros of ВОС typed by the user.
+    sheet.column_dimensions[get_column_letter(columns.index("vos") + 1)].number_format = "@"
     sheet.freeze_panes = "A3"
     stream = BytesIO()
     book.save(stream)

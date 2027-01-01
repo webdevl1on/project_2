@@ -8,7 +8,7 @@ from app.models.organization_staff import OrgStaffImport,OrgStaffImportRow,OrgRe
 from app.repositories.organization_import_repository import OrganizationImportRepository as Repo
 from app.services import organization,organization_staff as staff
 from app.services.organization_excel import read_positions
-from app.validators.position_validator import POSITION_ATTRIBUTES,validate_position
+from app.validators.position_validator import POSITION_FIELDS,validate_position
 from app.services.staff_service import period,version_conflict,StaffService
 
 MODES=frozenset({'add','official','correct','replace'})
@@ -16,7 +16,7 @@ MODES=frozenset({'add','official','correct','replace'})
 def _iso(value):return value.isoformat() if value else None
 
 def _position(row):
-    return {**{key:getattr(row,key) for key in POSITION_ATTRIBUTES},'id':row.position_id,'revision':row.revision,
+    return {**{key:getattr(row,key) for key in POSITION_FIELDS},'id':row.position_id,'revision':row.revision,
             'staff_version_id':row.staff_version_id,'org_unit_id':row.org_unit_id,'managed_unit_id':row.managed_unit_id,
             'valid_from':_iso(row.valid_from),'valid_to':_iso(row.valid_to)}
 
@@ -391,7 +391,9 @@ def withdrawal(db,actor,receipt_id,reason):
         for row in rows:
             if row.before and row.position_id not in created and row.status=='accepted':
                 position=Repo.get(db,Position,row.position_id)
-                for field in POSITION_ATTRIBUTES:setattr(position,field,row.before[field])
+                # Receipts created before 0012 have no optional details to restore.
+                for field in POSITION_FIELDS:
+                    if field in row.before:setattr(position,field,row.before[field])
         for key in created:
             position=Repo.get(db,Position,key)
             if position.annulled_at:

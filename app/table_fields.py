@@ -154,6 +154,9 @@ _add("unit_short", "Взвод / підрозділ", "position", "position", de
 _add("name_short", "Коротка посада", "position", "position", default_visible=True)
 _add("name_nominative", "Повна посада", "position", "position", default_visible=True)
 _add("position_code", "Код штатної посади", "position", "position", "code")
+_add("shpk", "ШПК", "position", "position")
+_add("vos", "ВОС", "position", "position")
+_add("tariff", "Тарифний розряд", "position", "position", data_type="integer")
 _add("rank", "Звання", "rank", "rank", "nominative", default_visible=True)
 _add("rank_order_date", DATE_FIELDS["rank.rank_order_date"].label, "rank", "person_rank", "rank_order_date",
      data_type="partial_date", date_field=DATE_FIELDS["rank.rank_order_date"], prefix="rank_order")
