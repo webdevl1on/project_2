@@ -198,7 +198,8 @@ class StaffService:
             db.flush()
 
     @staticmethod
-    def correct_version(db, key, revision, name, start, end):
+    def correct_version(db, key, revision, name, start, end, actor_id=None):
+        """Return the number of positions whose start moved together with the version."""
         period(start,end)
         with write_unit(db):
             record=checked(db,StaffVersion,key,revision)
@@ -207,8 +208,11 @@ class StaffService:
             if not name.strip(): raise ValueError("Вкажіть назву версії.")
             if any(a.assigned_from<start or (end is not None and (a.assigned_to is None or a.assigned_to>end)) for a in StaffRepository.assignments_for_version(db,key)):
                 raise ValueError('Неможливо змінити період штатки: є призначення військовослужбовців, дати яких виходять за вибраний період.')
+            from app.services.organization_staff import extend_sources_back, trim_sources_start
+            trimmed=trim_sources_start(db,actor_id,record,start)  # before the version: sources must stay inside it
             record.name=name.strip();record.valid_from=start;record.valid_to=end
             db.flush()  # refuses periods invalidating any assignment
+            return trimmed or extend_sources_back(db,actor_id,record,start)
 
     @staticmethod
     def assignment_snapshot(db, position_id, person_id, on, orders=None):

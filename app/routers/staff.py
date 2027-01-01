@@ -133,8 +133,9 @@ def close_version(request:Request,key:int,revision:int=Form(),valid_to:str=Form(
 @router.post('/staff/versions/{key}/correct')
 def correct_version(request:Request,key:int,revision:int=Form(),name:str=Form(),valid_from:str=Form(),valid_to:str=Form(''),db:Session=Depends(get_db)):
     try:
-        StaffService.correct_version(db,key,revision,name,domain_date(valid_from),domain_date(valid_to,False))
-        return RedirectResponse('/admin/staff?'+urlencode({'version_id':key,'message':'Реквізити версії виправлено.'}),303)
+        moved=StaffService.correct_version(db,key,revision,name,domain_date(valid_from),domain_date(valid_to,False),actor_id=personal_actor(request,db))
+        message='Реквізити версії виправлено.'+(f' Дату початку перенесено разом із посадами: {moved}.' if moved else '')
+        return RedirectResponse('/admin/staff?'+urlencode({'version_id':key,'message':message}),303)
     except ValueError as error:return form_failure(request,error)
 
 

@@ -92,6 +92,71 @@ def replace_coverage(db,actor_id,version,unit_ids,start,end):
     db.flush()
 
 
+def _source_actor(db,actor_id):
+    if actor_id is None:raise ValueError('Зміна дати разом із посадами потребує входу під особистим обліковим записом.')
+    authorize(db,actor_id,'manage')
+
+
+def _audit_source_start(db,actor_id,version,coverage,previous):
+    audit(db,actor_id,coverage.org_unit_id,'coverage',before={'version_id':version.id,'from':previous.isoformat()},
+          after={'version_id':version.id,'from':coverage.valid_from.isoformat()},reason='Виправлення дати початку версії штатки')
+
+
+@actor_operation
+def trim_sources_start(db,actor_id,version,start):
+    """A later version start also moves its sources and positions; units keep their own lifetime."""
+    sources=[c for c in Repo.coverages(db) if c.staff_version_id==version.id and c.valid_from<start]
+    positions=[p for p in Repo.version_positions(db,version.id) if p.valid_from and p.valid_from<start]
+    if not sources:return 0
+    _source_actor(db,actor_id)
+    if any(row.valid_to and row.valid_to<start for row in [*sources,*positions]):
+        raise ValueError('Частина посад або джерел версії завершується раніше за нову дату початку.')
+    for position in positions:position.valid_from=start
+    previous={c.id:c.valid_from for c in sources}
+    for source in sources:source.valid_from=start
+    db.flush()
+    for source in sources:_audit_source_start(db,actor_id,version,source,previous[source.id])
+    return len(positions)
+
+
+@actor_operation
+def extend_sources_back(db,actor_id,version,start):
+    """Move the initial sources, positions and, where needed, units back to an earlier version start.
+
+    Only records sharing the initial date move; later additions keep their own dates.
+    """
+    from app.services.organization import snapshot as unit_snapshot,audit as unit_audit,validate_tree
+    from app.repositories.organization_repository import OrganizationRepository as OrgRepo
+    active=Repo.coverages(db);own=[c for c in active if c.staff_version_id==version.id]
+    if not own or min(c.valid_from for c in own)<=start:return 0
+    _source_actor(db,actor_id)
+    initial=min(c.valid_from for c in own);sources=[c for c in own if c.valid_from==initial];unit_ids={c.org_unit_id for c in sources}
+    if any(c.org_unit_id in unit_ids and c.valid_from<initial and (c.valid_to is None or c.valid_to>=start) for c in active):
+        raise ValueError('На вибрану дату для цих підрозділів діє інша версія штатки. Спочатку явно узгодьте її період.')
+    # A unit must exist for the whole source period, and a parent for the whole life of its child.
+    states=sorted(OrgRepo.states(db),key=lambda s:(s.valid_from,s.id));first={}
+    for state in states:first.setdefault(state.org_unit_id,state)
+    pending=list(unit_ids);moved={}
+    while pending:
+        key=pending.pop()
+        if key in moved:continue
+        unit=org_checked(db,key)
+        if unit.formed_on<=start:continue
+        moved[key]=(unit,unit_snapshot(db,unit))
+        if first[key].primary_parent_id is not None:pending.append(first[key].primary_parent_id)
+    for key,(unit,_) in moved.items():
+        unit.formed_on=start;first[key].valid_from=start
+    db.flush()
+    for source in sources:source.valid_from=start
+    positions=[p for p in Repo.version_positions(db,version.id) if p.valid_from==initial and (p.org_unit_id is None or p.org_unit_id in unit_ids)]
+    for position in positions:position.valid_from=start
+    db.flush()
+    if moved:validate_tree(db)
+    for unit,before in moved.values():unit_audit(db,unit,actor_id,'state',before,'Виправлення дати початку версії штатки')
+    for source in sources:_audit_source_start(db,actor_id,version,source,initial)
+    return len(positions)
+
+
 @actor_operation
 def bind_structure(db,actor_id,structure_id,unit_id,revision):
     with organization_write(db,actor_id,'bind'):
