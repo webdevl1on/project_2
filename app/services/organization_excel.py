@@ -13,8 +13,8 @@ from unicodedata import normalize
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 
-from app.validators.position_validator import (EXTRA_LABELS, POSITION_ATTRIBUTES, POSITION_EXTRA, POSITION_FIELDS,
-                                               header_key, missing_extra_warnings, validate_position)
+from app.validators.position_validator import (EXTRA_LABELS, POSITION_EXTRA, POSITION_FIELDS, POSITION_REQUIRED,
+                                               has_code, header_key, missing_extra_warnings, validate_position)
 
 MAX_INPUT_BYTES = 5 * 1024 * 1024
 MAX_EXPANDED_BYTES = 50 * 1024 * 1024
@@ -60,7 +60,7 @@ def _headers(sheet):
         raise ValueError("Порожня системна назва колонки Excel.")
     if len(header) != len(set(header)):
         raise ValueError("Повторні назви колонок Excel.")
-    missing = {"parent", *POSITION_ATTRIBUTES} - set(header)
+    missing = {"parent", *POSITION_REQUIRED} - set(header)
     if missing:
         raise ValueError("Відсутні колонки: " + ", ".join(sorted(missing)))
     children = []
@@ -151,7 +151,7 @@ def read_positions(source, root_name):
                 row_errors.append("Дані в колонці без системного заголовка.")
             rows.append({"row_number": row_number, "path": path, "path_keys": keys,
                          "unit_specs":[{'kind':_json_cell(record.get(f'child_{i}_kind')),'hierarchy_level':_json_cell(record.get(f'child_{i}_level'))} for i in range(1,len(path))],
-                         "position": position, "position_valid":not position_errors, "errors": row_errors})
+                         "position": position, "position_valid":not position_errors, "code_generated":not has_code(record), "errors": row_errors})
     finally:
         book.close()
     by_number = defaultdict(list)
@@ -180,15 +180,15 @@ def read_positions(source, root_name):
 
 def empty_template(depth=3):
     """Return the established workbook with arbitrary contiguous child_N slots."""
-    if type(depth) is not int or not 0 <= depth <= 16384 - len(POSITION_FIELDS) - 1:
+    if type(depth) is not int or not 0 <= depth <= 16384 - len(POSITION_FIELDS):
         raise ValueError("Глибина шаблону має бути невід’ємним цілим числом у межах Excel.")
     book = Workbook()
     sheet = book.active
     sheet.title = "positions"
-    columns = ["parent", *[f"child_{number}" for number in range(1, depth + 1)], *POSITION_FIELDS]
+    columns = ["parent", *[f"child_{number}" for number in range(1, depth + 1)], *POSITION_REQUIRED, *POSITION_EXTRA]
     sheet.append(columns)
     labels = {"parent": "Вибраний кореневий підрозділ", "position_number": "Номер посади",
-              "code": "Код", "unit_short": "Коротка назва підрозділу", "name_short": "Коротка назва посади",
+              "unit_short": "Коротка назва підрозділу", "name_short": "Коротка назва посади",
               "name_nominative": "Називний", "name_genitive": "Родовий", "name_dative": "Давальний",
               "name_accusative": "Знахідний", "name_instrumental": "Орудний", "name_locative": "Місцевий",
               "name_vocative": "Кличний", **EXTRA_LABELS}

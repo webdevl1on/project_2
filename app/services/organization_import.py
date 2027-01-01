@@ -135,6 +135,8 @@ def preview(db,actor,source,scope_id,mode,on,end=None,name='',version_id=None):
             existing=matches[0];candidate['current_id']=existing.position_id;candidate['current_revision']=existing.revision
             if existing.position_id not in selected:issues.append('Номер зайнятий посадою за межами вибраного підрозділу.')
             elif mode!='official' and (unit_id is None or existing.org_unit_id!=unit_id):issues.append('Історична належність посади відрізняється; потрібна нова офіційна версія, а не зміна історії.')
+            # An omitted technical code never replaces the stored one.
+            if item.get('code_generated'):item['position']['code']=existing.code
             candidate['diff']={key:{'before':getattr(existing,key),'after':value} for key,value in item['position'].items() if getattr(existing,key)!=value}
             if mode=='official' and existing.org_unit_id!=unit_id:candidate['diff']['org_unit_id']={'before':existing.org_unit_id,'after':unit_id or 'Новий підрозділ за шляхом'}
             candidate['dependencies']=[a for a in assignment_data if a['position_id']==existing.position_id]

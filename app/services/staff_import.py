@@ -2,7 +2,7 @@
 from datetime import date
 from openpyxl import load_workbook
 from zipfile import ZipFile, BadZipFile
-from app.validators.position_validator import (POSITION_ATTRIBUTES, POSITION_EXTRA, POSITION_FIELDS, header_key,
+from app.validators.position_validator import (POSITION_EXTRA, POSITION_FIELDS, POSITION_REQUIRED, header_key,
                                                missing_extra_warnings, validate_position)
 from app.repositories.staff_repository import StaffRepository
 from app.models.staff import StaffStructure, StaffVersion
@@ -32,7 +32,7 @@ def read_positions(source):
         header=[header_key(value) for value in next(sheet.iter_rows(values_only=True),())]
         if len([value for value in header if value])!=len(set(value for value in header if value)):
             raise ValueError("Повторні назви колонок Excel.")
-        missing=set(POSITION_ATTRIBUTES)-set(header)
+        missing=set(POSITION_REQUIRED)-set(header)
         if missing: raise ValueError("Відсутні колонки: "+", ".join(sorted(missing)))
         ignored=[value for value in header if value and value not in POSITION_FIELDS and value!="parent" and not value.startswith("child_")]
         # Row 2 is explanatory in the repository's established workbook format.

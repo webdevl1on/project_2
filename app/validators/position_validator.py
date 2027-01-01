@@ -36,6 +36,8 @@ POSITION_ATTRIBUTES = ("position_number", "code", "unit_short", "name_short", "n
 # Optional staffing details. Files without these columns keep the stored values.
 POSITION_EXTRA = ("shpk", "vos", "tariff")
 POSITION_FIELDS = POSITION_ATTRIBUTES + POSITION_EXTRA
+# The technical code is generated from the position number when it is not supplied.
+POSITION_REQUIRED = tuple(key for key in POSITION_ATTRIBUTES if key != "code")
 EXTRA_LABELS = {"shpk": "ШПК", "vos": "ВОС", "tariff": "Тарифний розряд"}
 HEADER_ALIASES = {"шпк": "shpk", "вос": "vos", "тариф": "tariff", "тарифний_розряд": "tariff"}
 
@@ -43,6 +45,10 @@ HEADER_ALIASES = {"шпк": "shpk", "вос": "vos", "тариф": "tariff", "т
 def header_key(value):
     name = str(value or "").strip().lower().replace(" ", "_").replace("-", "_")
     return HEADER_ALIASES.get(name, name)
+
+
+def has_code(row):
+    return bool(str(row.get("code") or "").strip())
 
 
 def missing_extra_warnings(header, positions):
@@ -85,9 +91,10 @@ def _tariff(value):
 def validate_position(row):
     """The existing worksheet and historical-position correction share rules."""
     result = {"position_number": PositionValidator.validate_position_number(row["position_number"])}
-    for key in POSITION_ATTRIBUTES[1:]:
+    for key in POSITION_REQUIRED[1:]:
         PositionValidator.validate_required_text(str(row.get(key) or ""))
-    result["code"] = str(row["code"]).strip().upper()
+    result["code"] = (str(row["code"]).strip().upper() if has_code(row)
+                      else f"POS-{result['position_number']:03d}")
     result["unit_short"] = " ".join(str(row["unit_short"]).split())
     for key in POSITION_ATTRIBUTES[3:]:
         result[key] = _title(row[key])

@@ -14,7 +14,7 @@ from app.services import organization, organization_excel, organization_import
 from app.services.staff_import import import_version, preview_import, read_positions
 from app.services.staff_service import StaffService
 from app.table_fields import FIELDS
-from app.validators.position_validator import POSITION_ATTRIBUTES, POSITION_FIELDS, validate_position
+from app.validators.position_validator import POSITION_ATTRIBUTES, POSITION_FIELDS, POSITION_REQUIRED, validate_position
 from tests.access_helpers import legacy_user
 
 ON = D(2026, 1, 1)
@@ -117,6 +117,13 @@ def test_scoped_import_correction_and_withdrawal_preserve_details(db):
     prepared = organization_import.preview(db, actor, excel(short, ["Рота", *BASE]), company, "correct", ON)
     assert prepared["rows"][0]["status"] == "unchanged"
 
+    coded = [BASE[0], *BASE[2:]]
+    prepared = organization_import.preview(db, actor, excel(["parent", *POSITION_REQUIRED], ["Рота", *coded]), company, "correct", ON)
+    assert prepared["rows"][0]["status"] == "unchanged" and position.code == "POS-1"
+    prepared = organization_import.preview(db, actor, excel(["parent", *POSITION_REQUIRED], ["Рота", 2, *coded[1:]]), company, "add", ON)
+    organization_import.confirm(db, actor, prepared, [3])
+    assert db.scalar(select(Position.code).where(Position.position_number == 2)) == "POS-002"
+
 
 def test_correction_form_and_database_constraint(db):
     prepared = preview_import(db, BytesIO(excel([*POSITION_FIELDS], [*BASE, "солдат", "100", 3])), None, "Перша", ON, None, True)
@@ -137,5 +144,12 @@ def test_template_and_table_columns():
     header = [cell.value for cell in sheet[1]]
     assert header[-3:] == ["shpk", "vos", "tariff"]
     assert [cell.value for cell in sheet[2]][-3:] == ["ШПК", "ВОС", "Тарифний розряд"]
-    assert sheet.column_dimensions["O"].number_format == "@" and header[14] == "vos"
+    assert sheet.column_dimensions["N"].number_format == "@" and "code" not in header and header[13] == "vos"
     assert [FIELDS[key].label for key in header[-3:]] == ["ШПК", "ВОС", "Тарифний розряд"]
+
+
+def test_code_is_optional_in_plain_import():
+    without = read_positions(BytesIO(excel(list(POSITION_REQUIRED), [BASE[0], *BASE[2:]])))
+    blank = read_positions(BytesIO(excel(list(POSITION_ATTRIBUTES), [236, None, *BASE[2:]])))
+    assert not without["errors"] and without["positions"][0]["code"] == "POS-001"
+    assert not blank["errors"] and blank["positions"][0]["code"] == "POS-236"
