@@ -30,6 +30,12 @@ def require_current_schema(engine):
             continue
         columns = {column["name"] for column in inspector.get_columns(table.name)}
         missing.extend(f"{table.name}.{column.name}" for column in table.columns if column.name not in columns)
+    if 'report_acting' in tables:
+        indexes = {i['name']: i for i in inspector.get_indexes('report_acting')}
+        for index in Base.metadata.tables['report_acting'].indexes:
+            actual = indexes.get(index.name)
+            if not actual or not actual['unique'] or actual['column_names'] != list(index.columns.keys()) or str(actual['dialect_options'].get('sqlite_where')) != 'ended_at IS NULL':
+                missing.append('index:'+index.name)
     if "person_positions" in tables:
         missing.append("застаріла фізична person_positions — підготуйте нову БД без другого джерела призначень")
     if engine.dialect.name == "sqlite" and not missing:

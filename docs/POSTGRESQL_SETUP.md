@@ -2,7 +2,7 @@
 
 Цільова СУБД — PostgreSQL **17**, синхронний psycopg 3 / SQLAlchemy. SQLite залишається лише для явних legacy-утиліт і наявних тестів. Перенесення старих персональних даних не реалізоване й автоматично не виконується.
 
-Security 1.1–1.3 забезпечують персональний вхід, MFA, CSRF і сесії 15 хв / 8 год. Security 1.4 додає scoped ACL поверх організаційної структури. Поточний head — **0013_position_tariff_text**, після 0012; див. [SECURITY.md](SECURITY.md) та [ACCESS_CONTROL.md](ACCESS_CONTROL.md).
+Security 1.1–1.3 забезпечують персональний вхід, MFA, CSRF і сесії 15 хв / 8 год. Security 1.4 додає scoped ACL поверх організаційної структури. Поточний head — **0014_reports**, після 0013. Див. [SECURITY.md](SECURITY.md) та [ACCESS_CONTROL.md](ACCESS_CONTROL.md).
 
 `0010_organization_hierarchy` додає рівень other, нові види та основну ієрархію; [ORGANIZATION.md](ORGANIZATION.md). Старі other залишають NULL. Старі зворотні/однакові рівні відомих типів блокують upgrade з ID проблеми; виправте підпорядкування явно старим інтерфейсом до міграції. Відмова відкочує DDL і не змінює даних. Перед ручним upgrade — перевірений backup. Ревізія застосовувалася тут лише до ізольованих випадкових схем project2_ci, не dev/prod. Reset не потрібний.
 
@@ -294,7 +294,7 @@ python -c "from app.database.db import engine; from app.database.schema_check im
 
 ## Організаційна структура — 0008_organization
 
-Організаційна ревізія — **0008_organization** після 0007; поточний head — **0013_position_tariff_text**. Вісім нових таблиць дерева/оперативного підпорядкування/аудиту/покриття/квитанцій/перепризначення, nullable організаційні FK старих StaffStructure/Position, періоди й логічне анулювання Position та метадані анулювання StaffVersion. Старі люди, накази, призначення, User/MFA й аудит зберігаються; автоматичного зіставлення й минулих фіктивних подій немає.
+Організаційна ревізія — **0008_organization** після 0007; поточний head — **0014_reports**. Вісім нових таблиць дерева/оперативного підпорядкування/аудиту/покриття/квитанцій/перепризначення, nullable організаційні FK старих StaffStructure/Position, періоди й логічне анулювання Position та метадані анулювання StaffVersion. Старі люди, накази, призначення, User/MFA й аудит зберігаються; автоматичного зіставлення й минулих фіктивних подій немає.
 
 Нова ревізія замінює активний UNIQUE номера посади й EXCLUDE періоду версій на предикати `annulled_at IS NULL`; відкладений EXCLUDE OrgCoverage дає одне джерело на unit/date. Заморожені SQL `organization_tree_guards.sql` та `organization_staff_guards.sql` перевіряють дерево на всіх періодах, життя підрозділів, належність посад, чинність призначень і незмінність історії/аудиту. Schema checker вимагає нові таблиці, колонки, guards, CHECK та активні предикати.
 
@@ -314,3 +314,19 @@ python -c "from app.database.db import engine; from app.database.schema_check im
 `0013_position_tariff_text` перетворює `tariff` на текст до 20 символів і прибирає CHECK `org_position_tariff`. Уже введені числа зберігаються.
 
 Робочий upgrade — тільки вручну після перевіреної копії попередньою сумісною версією та backup окремих ключів. Startup і worker не мігрують PostgreSQL. Повний погодинний цикл використовує чинні pg_dump/pg_restore 17 та нову випадкову CI-БД. У development/production drill host/port повинен відрізнятися від робочого кластера; CI-контрольна БД — тільки project2_ci. Збережений dump не застосовується до project2_dev/project2_prod. Runbook Windows, дозволи, аварійні Excel та ручна процедура recovery — [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md). Фактичні результати — [SECURITY16_REPORT.md](SECURITY16_REPORT.md).
+
+
+## Рапорти — 0014_reports
+
+[Міграція](../migrations/versions/0014_reports.py) після `0013_position_tariff_text` створює `report_layouts`, `report_officials`, `report_acting` з обмеженнями та індексами. Наявні таблиці зберігають свою структуру й дані.
+
+Перед оновленням зупиніть записи, зробіть і перевірте [повну резервну копію](BACKUP_AND_RESTORE.md) сумісним попереднім релізом. Збережіть ключі окремо. З кореня нового релізу в налаштованому оточенні перевірте цільову БД і виконайте команди вручну.
+
+```sh
+python -m alembic current
+python -m alembic upgrade 0014_reports
+python -m alembic current
+python -m alembic check
+```
+
+Очікується одна кінцева ревізія `0014_reports`. Після оновлення створіть нову повну копію. Downgrade заборонено для збереження історії замін. У разі потреби відновлюйте попередню копію ізольовано сумісною версією.

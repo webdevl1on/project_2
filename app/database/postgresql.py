@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 from sqlalchemy import inspect,text
 
-REVISION='0013_position_tariff_text'
+REVISION='0014_reports'
 
 
 def require_postgresql_schema(engine):
@@ -31,7 +31,7 @@ def require_postgresql_schema(engine):
                        'org_staff_coverage','org_staff_imports','org_staff_import_rows','org_reassignments','positions','staff_versions'):
         expected_constraints |= {(table_name,c.name) for c in Base.metadata.tables[table_name].constraints if c.name and c.name.startswith('org_')}
     for name,table in Base.metadata.tables.items():
-        if name.startswith('access_') or name in ('temporary_access','position_access_policies'):
+        if name.startswith(('access_', 'report_')) or name in ('temporary_access','position_access_policies'):
             expected_constraints |= {(name,c.name) for c in table.constraints if c.name}
     with engine.connect() as db:
         if set(db.scalars(text('SELECT version_num FROM alembic_version')))!={REVISION}:missing.append('Alembic revision')
@@ -57,5 +57,9 @@ def require_postgresql_schema(engine):
             for index in table.indexes:
                 if index.dialect_options['postgresql']['where'] is not None:
                     predicate=db.scalar(text('SELECT pg_get_expr(i.indpred,i.indrelid) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relname=:name AND n.nspname=current_schema()'),{'name':index.name})
+                    if table.name == 'report_acting':
+                        actual = next((i for i in inspector.get_indexes(table.name) if i['name'] == index.name), None)
+                        if not actual or not actual['unique'] or actual['column_names'] != list(index.columns.keys()) or (predicate or '').strip('()') != 'ended_at IS NULL':
+                            missing.append('unique acting index:'+index.name)
                     if not predicate:missing.append('partial index:'+index.name)
     if missing:raise ValueError('PostgreSQL схема неповна: '+', '.join(sorted(missing)))

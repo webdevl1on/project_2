@@ -1,6 +1,7 @@
 """Read-only personnel adapter for the document designer."""
 
 from collections import Counter
+from functools import cached_property
 
 from app.models import Person, Position, StaffVersion
 from app.name_cases import CASES
@@ -147,9 +148,12 @@ def within(position, target, parents):
 def position_forms(position, acting):
     if not position:
         return {}
-    result = {"unit": position.unit_short, "short": position.name_short}
+    result = {
+        "unit": getattr(position, "unit_short", ""),
+        "short": getattr(position, "name_short", ""),
+    }
     for case in CASES:
-        result["position:" + case] = getattr(position, "name_" + case)
+        result["position:" + case] = getattr(position, "name_" + case, "")
     if acting:
         title = position.name_genitive
         for case in CASES:
@@ -159,6 +163,43 @@ def position_forms(position, acting):
         # The short title has no stored genitive form.
         result["short"] = ""
     return result
+
+
+class StaffRoster:
+    """One request's ACL-filtered positions and current assignments, never a global cache."""
+
+    def __init__(self, db):
+        self.db = db
+        self.on = calendar(now())
+        self.acl = scoped(db)
+        self.positions = {
+            p.position_id: p
+            for p in db.query(Position)
+            .join(StaffVersion)
+            .filter(
+                active(StaffVersion, "valid_from", "valid_to", self.on),
+                effective_position(self.on),
+            )
+            .order_by(Position.position_number)
+            if not self.acl
+            or self.acl.allowed("organization", position_id=p.position_id)
+        }
+        _, states = AccessRepository.topology(db, self.on)
+        self.parents = {s.org_unit_id: s.primary_parent_id for s in states}
+
+    @cached_property
+    def rows(self):
+        return [
+            (member, name, rank, p)
+            for member, name, rank, _, p in PersonRepository.picker_rows(
+                self.db,
+                self.on,
+                official_only=True,
+                person_columns=(Person.person_id, Person.sex),
+            )
+            if p.position_id in self.positions
+            and (not self.acl or self.acl.allowed("basic", person_id=member.person_id))
+        ]
 
 
 def staff_data(
@@ -171,27 +212,20 @@ def staff_data(
     acting=False,
     positions_only=False,
     fields=(),
+    roster=None,
+    people_only=False,
+    include_identity=False,
 ):
-    on = calendar(now())
-    acl = scoped(db)
-    positions = {
-        p.position_id: p
-        for p in db.query(Position)
-        .join(StaffVersion)
-        .filter(
-            active(StaffVersion, "valid_from", "valid_to", on), effective_position(on)
-        )
-        .order_by(Position.position_number)
-        if not acl or acl.allowed("organization", position_id=p.position_id)
-    }
+    roster = roster or StaffRoster(db)
+    positions = roster.positions
     if target is not None and target not in positions:
         raise ValueError(
             "Посада недоступна. Виберіть чинну посаду в налаштуваннях учасника."
         )
     office = positions.get(target)
-    _, states = AccessRepository.topology(db, on)
-    parents = {s.org_unit_id: s.primary_parent_id for s in states}
-    options = {key: p for key, p in positions.items() if within(p, office, parents)}
+    options = {
+        key: p for key, p in positions.items() if within(p, office, roster.parents)
+    }
     if positions_only:
         return [
             {
@@ -200,15 +234,7 @@ def staff_data(
             }
             for key, p in options.items()
         ]
-    rows = []
-    for member, name, rank, assignment, p in PersonRepository.picker_rows(
-        db, on, official_only=True, person_columns=(Person.person_id, Person.sex)
-    ):
-        if p.position_id not in options or (
-            acl and not acl.allowed("basic", person_id=member.person_id)
-        ):
-            continue
-        rows.append((member, name, rank, p))
+    rows = [row for row in roster.rows if row[3].position_id in options]
     counts = Counter(row[0].person_id for row in rows)
     holders = [row for row in rows if row[3].position_id == target]
     selected = None
@@ -235,8 +261,12 @@ def staff_data(
         }
         if acting and p.position_id in candidates and p.position_id != target:
             recommended.append(item)
-        if query.strip() and query.strip().casefold() in item["label"].casefold():
+        if people_only or (
+            query.strip() and query.strip().casefold() in item["label"].casefold()
+        ):
             matches.append(item)
+    if people_only:
+        return matches
     if person and not selected:
         raise ValueError(
             "Особа недоступна або призначення неоднозначне. Повторіть пошук."
@@ -261,6 +291,11 @@ def staff_data(
     return {
         "values": {k: v or "" for k, v in forms.items()},
         "selected": bool(selected),
+        **(
+            {"person_id": selected[0].person_id if selected else None}
+            if include_identity
+            else {}
+        ),
         **({"warnings": warnings} if fields else {}),
         "recommended": sorted(
             recommended, key=lambda item: candidates.index(item["position"])

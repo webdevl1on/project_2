@@ -407,3 +407,14 @@ def test_inclusive_counts_and_lengths():
     blocks[1]["paragraphs"][0].append(field)
     with pytest.raises(ChoiceError, match="300"):
         validate_layout(layout)
+
+
+def test_new_docx_metadata_is_anonymous_and_current():
+    from datetime import UTC, datetime
+
+    layout, values = example()
+    start = datetime.now(UTC).replace(microsecond=0)
+    for data in (build_template(layout), export_report(layout, values).docx):
+        props = Document(BytesIO(data)).core_properties
+        assert props.author == props.comments == props.last_modified_by == ""
+        assert start <= props.created == props.modified <= datetime.now(UTC)

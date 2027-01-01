@@ -16,7 +16,7 @@ def test_every_full_document_uses_the_shared_layout():
         if path.parent.name=='layouts':continue
         assert '<!doctype' not in source.lower(),str(path)
         if "extends 'layouts/" in source:pages.append(path)
-    assert len(pages)==41
+    assert len(pages)==43
     base=(ROOT/'app/templates/layouts/base.html').read_text()
     assert base.index('theme_manager.js')<base.index('bootstrap.min.css')
     assert base.count('security_session.html')==1
@@ -31,12 +31,15 @@ def test_shell_reuses_csrf_roles_and_safe_subject_projection(web):
     login=client.get('/auth/login');assert login.status_code==200
     assert 'theme_manager.js' in login.text and 'id="app-sidebar"' not in login.text
     sign_in(client,'admin')
-    for url in ['/persons','/person-positions','/staff/history','/events','/admin','/admin/users','/admin/access','/admin/backups','/account/security','/account/sessions','/account/password','/docs','/redoc',f'/person_full_info/{ids["people"][1]}']:
+    for url in ['/persons','/person-positions','/staff/history','/events','/admin','/admin/reports','/admin/reports/officials','/admin/users','/admin/access','/admin/backups','/account/security','/account/sessions','/account/password','/docs','/redoc',f'/person_full_info/{ids["people"][1]}']:
         response=client.get(url);assert response.status_code==200,(url,response.text[:300])
         assert response.text.lower().count('<!doctype html>')==1,url
         assert response.text.count('id="app-sidebar"')==1,url
         assert 'data-bs-scroll="true"' in response.text and 'name="csrf"' in response.text
         assert 'ui_components.css' in response.text
+    assert 'href="/admin/reports"' in client.get('/persons').text
+    sign_in(client,'master')
+    assert 'href="/admin/reports"' not in client.get('/admin').text
     rule(db,ids,unit=ids['company']);sign_in(client,'user')
     response=client.get(f'/person_full_info/{ids["people"][1]}')
     assert response.status_code==200
@@ -46,6 +49,7 @@ def test_shell_reuses_csrf_roles_and_safe_subject_projection(web):
     assert 'SECRET-DOCUMENT' not in response.text and 'SECRET-DIAGNOSIS' not in response.text
     assert '<span>Адміністрування</span>' not in response.text
     assert client.get('/admin/backups').status_code==403
+    assert 'href="/admin/reports"' not in response.text
     assert 'href="/admin/organization"' not in response.text
     rule(db,ids,category='organization',unit=ids['company'])
     assert 'href="/admin/organization"' in client.get('/persons').text

@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select,text,func
 from sqlalchemy.orm import Session
 from app.models import Person,PersonName,User,SubjectAudit,DocumentFile,PersonDocument,UserSession
+from app.database.postgresql import REVISION
 from app.services import accounts
 from app.services.backups import drills,emergency
 from app.services.backups.engine import BackupEngine
@@ -47,6 +48,10 @@ def test_real_emergency_consistent_versions_and_source_is_unchanged(prepared,tmp
     private_dir(backup.config.emergency_root)
     with factory() as db:
         p=db.get(Person,ids['person']);p.birth_month=3;p.birth_year=1990;db.commit()
+        from app.services.report_storage import save_layout, save_official, starter_layout
+        db.info['access_actor']=ids['admin']
+        office=save_official(db,{'name_nominative':'Начальник','name_dative':'Начальнику','name_genitive':'Начальника'})
+        save_layout(db,'create',name='Тестовий макет',layout=starter_layout({'source':'directory','id':office}))
         counts=Repo.counts(db.connection())
     first=emergency.generate(backup,actor=ids['admin']);second=emergency.generate(backup,actor=ids['admin'])
     records=backup.store.records('emergency');assert first['id']!=second['id'] and len(records)==2
@@ -54,10 +59,13 @@ def test_real_emergency_consistent_versions_and_source_is_unchanged(prepared,tmp
         assert 'files' not in record and record['file_count']==2
         record=emergency.load_manifest(backup,record)
         emergency.verify(backup,record)
-        assert len(record['books'])==3 and record['files'] and record['revision'].startswith('0013_')
+        assert len(record['books'])==3 and record['files'] and record['revision']==REVISION
         assert (backup.config.emergency_root/record['path']/'manifest.json').exists()
     from openpyxl import load_workbook
     book=load_workbook(backup.config.emergency_root/records[0]['path']/emergency.BOOKS[0])
+    assert book['Макети рапортів'].max_row == 2
+    assert book['Посадові особи частини'].max_row == 2
+    assert book['Т.в.о. для рапортів'].max_row == 1
     headers=[c.value for c in book['Анкетні дані'][1]];values=[c.value for c in book['Анкетні дані'][2]]
     assert values[headers.index('Дата народження')]=='_.03.1990' and values[headers.index('person_id')]==ids['person']
     assert len(list((backup.config.emergency_root/'Документи').rglob('*.pdf')))==1

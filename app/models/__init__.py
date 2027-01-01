@@ -68,3 +68,6 @@ from app.database import backup_maintenance as _backup_maintenance
 from app.models.subject_audit import SubjectAudit
 from app.services.subject_audit import install as _install_subject_audit
 _install_subject_audit()
+
+from app.models.reports import ReportActing, ReportLayout, ReportOfficial
+__all__ += ['ReportActing', 'ReportLayout', 'ReportOfficial']

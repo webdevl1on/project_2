@@ -1,6 +1,7 @@
 """Build report templates in memory and fill their plain-text controls via Designer."""
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from io import BytesIO
 
 from docx import Document
@@ -23,6 +24,9 @@ class ReportResult:
 
 def _document():
     doc = Document()
+    props = doc.core_properties
+    props.author = props.comments = props.last_modified_by = ""
+    props.created = props.modified = datetime.now(UTC)
     section = doc.sections[0]
     section.page_width, section.page_height = Mm(210), Mm(297)
     section.left_margin, section.right_margin = Mm(30), Mm(10)

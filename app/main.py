@@ -51,7 +51,8 @@ app.include_router(admin_tcc.router)
 from app.routers import accounts, documents
 app.include_router(accounts.router)
 app.include_router(documents.router)
-from app.routers import document_designer
+from app.routers import document_designer, reports
+app.include_router(reports.router)
 app.include_router(document_designer.router)
 from app.routers import medical
 app.include_router(medical.router)

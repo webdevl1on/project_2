@@ -20,6 +20,10 @@ PERSON_CATEGORIES={
 def check_writes(db,ctx,instances):
     if db.info.get('access_actor') is None:return
     rows=list(db.new|db.dirty|db.deleted)
+    if any(r.__table__.name in ('report_layouts','report_officials','report_acting') for r in rows):
+        evaluator = db.info.get('access_write_evaluator') or access.Access(db)
+        if evaluator.user.role != 'admin':
+            raise PermissionError('Змінювати рапорти може лише адміністратор.')
     protected=[r for r in rows if r.__table__.name in PERSON_CATEGORIES or r.__table__.name in (
         'persons','person_assignments','person_position_mirages','person_name_cases','positions','staff_structures','staff_versions','org_units','org_unit_states','org_operational_subordinations','org_staff_coverage','person_documents','document_details','document_driving_categories','document_files','person_document_states','medical_document_links')]
     if not protected:return

@@ -1,5 +1,6 @@
 """Explicit subject-only export inventory; adding an ORM table cannot leak secrets."""
 TABLES={
+ 'report_layouts':'Макети рапортів','report_officials':'Посадові особи частини','report_acting':'Т.в.о. для рапортів',
  'persons':'Анкетні дані','person_names':'Історія ПІБ','person_name_cases':'Відмінювання ПІБ',
  'person_ranks':'Історія звань','ranks':'Звання','person_service_history':'Історична служба',
  'person_assignments':'Історія призначень','person_position_mirages':'Міражі',
@@ -22,6 +23,9 @@ OMIT={'normalized_name','normalized_value','normalized_region','normalized_settl
       'override_fingerprint','import_key','identity_key','snapshot','effects','package_digest','storage_key'}
 
 LABELS={
+ 'layout':'Опис макета','updated_by':'ID редактора','manual_forms':'Ручні відмінки','holder_version':'Версія особи',
+ 'office_id':'ID посади в довіднику','official_id':'ID виконувача в довіднику',
+ 'started_at':'Встановлено (UTC)','started_by':'ID автора призначення','ended_at':'Знято (UTC)','ended_by':'ID автора зняття',
  'id':'ID запису','person_id':'person_id','person_full_name':'Повне ПІБ','archive_paths':'Папки аварійного архіву',
  'birth_date':'Дата народження','sex':'Стать','personal_number':'Особистий номер','tax_number':'РНОКПП',
  'surname':'Прізвище','name':'Назва / ім’я','patronymic':'По батькові','surname_latin':'Прізвище латиницею','name_latin':'Ім’я латиницею','patronymic_latin':'По батькові латиницею',

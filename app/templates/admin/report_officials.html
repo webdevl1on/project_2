@@ -1,0 +1,84 @@
+{% extends 'layouts/base.html' %}
+{% block title %}Довідник посадових осіб{% endblock %}
+{% block workspace_class %}ui-content-narrow{% endblock %}
+{% block breadcrumbs %}<a href="/admin/reports" class="d-inline-block mb-3">← До макетів рапортів</a>{% endblock %}
+{% block content %}
+<header class="page-heading d-flex flex-wrap align-items-center justify-content-between">
+  <h1 class="mb-0">Довідник посадових осіб</h1>
+  <a class="btn btn-outline-primary" href="/admin/reports/officials#official">+ Додати посадову особу</a>
+</header>
+<div class="row g-4">
+  <section class="col-lg-6">
+    <label class="form-label" for="office-filter">Пошук</label>
+    <input class="form-control mb-3" id="office-filter" type="search" autocomplete="off" placeholder="Посада або прізвище">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead><tr><th>Посада</th><th>Хто обіймає</th></tr></thead>
+        <tbody>
+        {% for row in officials %}
+          <tr data-official class="{{ 'table-active' if selected and selected.id==row.id else '' }}">
+            <th><a href="/admin/reports/officials?key={{ row.id }}#official" class="text-break">{{ row.name_nominative }}</a>
+                {% if not row.is_active %}<span class="badge text-bg-secondary">Вимкнено</span>{% endif %}</th>
+            <td>{% if row.name %}{{ by_id[row.rank_id] }} {{ row.name }} {{ row.surname|upper }}{% else %}Вакантна{% endif %}</td>
+          </tr>
+        {% endfor %}
+        <tr id="no-officials" {% if officials %}hidden{% endif %}><td colspan="2" class="text-center py-4 text-secondary">Записів немає</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="col-lg-6">
+    <form id="official" class="card card-body" method="post" autocomplete="off">
+      <h2 class="h5 text-break">{{ selected.name_nominative if selected else 'Нова посадова особа' }}</h2>
+      {% if selected %}<input type="hidden" name="id" value="{{ selected.id }}"><input type="hidden" name="revision" value="{{ selected.revision }}">{% endif %}
+      {% for case,label in [('nominative','Називний · хто?'),('dative','Давальний · кому?'),('genitive','Родовий · для Т.в.о.')] %}
+        <label class="form-label mt-2" for="position-{{ case }}">Посада. {{ label }}</label>
+        <input id="position-{{ case }}" class="form-control" name="name_{{ case }}" maxlength="500" value="{{ selected['name_'+case] if selected else '' }}" required>
+      {% endfor %}
+      <div class="d-flex gap-4 flex-wrap mt-3">
+        <label><input class="form-check-input" type="checkbox" name="is_active" {{ 'checked' if not selected or selected.is_active else '' }}> Чинна посада</label>
+        <label><input class="form-check-input" type="checkbox" id="vacant" {{ 'checked' if selected and not selected.name else '' }}> Вакантна</label>
+      </div>
+      <fieldset class="mt-3" id="holder">
+        <legend class="h6">Людина</legend>
+        <div class="row g-2">
+          <div class="col-sm-7"><label class="form-label" for="rank">Звання</label>
+            <select class="form-select" name="rank_id" id="rank" required><option value="">Оберіть звання</option>
+              {% for rank in ranks %}<option value="{{ rank.rank_id }}" {{ 'selected' if selected and selected.rank_id==rank.rank_id else '' }}>{{ rank.nominative }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-5"><label class="form-label" for="sex">Стать</label>
+            <select class="form-select" name="sex" id="sex" required><option value="">Оберіть</option>
+              {% for key,label in sexes.items() %}<option value="{{ key }}" {{ 'selected' if selected and selected.sex==key else '' }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          {% for part,label in parts.items() %}
+            <div class="col-sm-4"><label class="form-label" for="{{ part }}">{{ label }}</label>
+              <input class="form-control" id="{{ part }}" name="{{ part }}" data-part maxlength="100" value="{{ (selected[part] or '') if selected else '' }}" {{ 'required' if part!='patronymic' else '' }}>
+            </div>
+          {% endfor %}
+        </div>
+        <details class="mt-3">
+          <summary>Відмінки ПІБ</summary>
+          <p class="form-text">Підказки з перевіреного словника з’являться після заповнення форми. Відсутні форми введіть вручну.</p>
+          {% for case,title in cases.items() if case!='nominative' %}
+            <div class="mt-2">{{ title }}</div><div class="row g-2">
+            {% for part,label in parts.items() %}
+              {% set field=part+'_'+case %}
+              <div class="col-4"><input class="form-control" aria-label="{{ label }} · {{ title }}" name="manual_{{ field }}" maxlength="100" data-form="{{ part }}:{{ case }}" placeholder="{{ label }}" value="{{ selected.manual_forms.get(field,'') if selected else '' }}"></div>
+            {% endfor %}
+            </div>
+          {% endfor %}
+        </details>
+      </fieldset>
+      <div class="rounded bg-primary-subtle p-3 mt-3">
+        <div class="small mb-1">У рапорті буде</div>
+        <div class="fw-semibold text-break" style="white-space: pre-line" id="official-preview" aria-live="polite">Заповніть посаду й дані особи.</div>
+      </div>
+      <div role="alert" id="report-error" class="alert alert-danger mt-3" hidden></div>
+      <div class="mt-3"><button type="submit" class="btn btn-primary">Зберегти</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/reports.js"></script>{% endblock %}
