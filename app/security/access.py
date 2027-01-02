@@ -1,6 +1,7 @@
 """HTTP ACL boundary: resolve real subject IDs before existing route handlers run."""
 from fastapi import HTTPException
 from app.services import access
+from app.profile_records import category as profile_category
 from app.models import PersonName,PersonRank,PersonAssignment,Position,PersonPositionMirage
 from app.repositories.access_repository import AccessRepository as Repo
 
@@ -41,7 +42,7 @@ async def enforce(request,db):
             if write and 'tax_number' in await request.form():need('documents',person_id=params['person_id'])
             return
         if module in ('contacts','geography','service_bases','profile_records','documents','medical','person_events','service_chronology') and 'person_id' in params:
-            category={'contacts':'personal','geography':'personal','service_bases':'service','profile_records':'family' if params.get('kind')=='family' else 'personal','documents':'documents','medical':'medical','person_events':'events','service_chronology':'service'}[module]
+            category={'contacts':'personal','geography':'personal','service_bases':'service','profile_records':profile_category(params.get('kind')),'documents':'documents','medical':'medical','person_events':'events','service_chronology':'service'}[module]
             if module=='service_chronology' and name=='personal_number':category='personal'
             if module=='contacts' and name=='overview':
                 e=access.Access(db)

@@ -9,7 +9,7 @@ module.exports=async({context,base})=>{
   await panel.locator('[data-document-history]').check();assert.equal(await panel.locator('[data-document-archive]').isVisible(),false);await panel.locator('[data-document-history]').uncheck();
   assert.match((await panel.locator('[data-document-current-list] > [data-document-card] > summary').allTextContents()).slice(0,4).join('|'),/^Паспорт.*\|РНОКПП.*\|Військово-обліковий.*\|Свідоцтво про народження/);
   await panel.locator('[data-document-new]').click();
-  assert.equal(await form.locator('[name=type] option').count(),8);
+  assert.equal(await form.locator('[name=type] option').count(),11);
   await form.locator('[name=type]').selectOption('tax_number');
   assert.equal(await form.locator('[name=number]').getAttribute('readonly'),null);
   assert.equal(await form.getByRole('link',{name:'Редагувати облікові дані'}).count(),0);

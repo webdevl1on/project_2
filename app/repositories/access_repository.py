@@ -54,4 +54,13 @@ class AccessRepository:
     @staticmethod
     def medical_document_ids(db,person_id):
         from app.models import MedicalDocumentLink,PersonDocument
-        return set(db.scalars(select(MedicalDocumentLink.document_id).join(PersonDocument,PersonDocument.id==MedicalDocumentLink.document_id).where(PersonDocument.person_id==person_id)))
+        linked=set(db.scalars(select(MedicalDocumentLink.document_id).join(PersonDocument,PersonDocument.id==MedicalDocumentLink.document_id).where(PersonDocument.person_id==person_id)))
+        typed=select(PersonDocument.id).where(PersonDocument.person_id==person_id,PersonDocument.document_type_id.in_(AccessRepository.medical_types()))
+        return linked|set(db.scalars(typed))
+    @staticmethod
+    def medical_types():
+        from app.document_schemas import MEDICAL_TYPES
+        from app.models import DocumentType
+        return select(DocumentType.id).where(DocumentType.code.in_(MEDICAL_TYPES))
+    @staticmethod
+    def medical_type(db,type_id):return type_id in set(db.scalars(AccessRepository.medical_types()))

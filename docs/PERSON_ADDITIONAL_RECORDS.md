@@ -61,3 +61,20 @@ python -m app.database.migrate_profile_records --database data/database/project2
 `tests/test_profile_records.py` — мінімальні/повні записи, точність дат, коди, рядковий телефон, оригінальна адреса, aliases/відсутні предки/розбіжності/unknown, власник, revision, транзакційний rollback, реальний автор та чинний доступ. `tests/test_profile_records_migration.py` — backup, повтор, незмінність старих даних/DDL, часткова схема, відмова DDL і створення нової БД. `tests/browser/additional_records.cjs` — форми, дати в en-US, підказки реального тестового довідника, помилки, очищення, редагування без дублікатів, reload/hash.
 
 Видалення записів, окремий граф родинних зв’язків, файли освіти й розпоряджень, нові колонки штатки та додаткові ACL не входять до цього етапу. Історія змін доступна в журналі, окремого відновлення попередньої редакції немає.
+
+## Зброя, зовнішність та інші відомості
+
+[profile_details.py](../app/models/profile_details.py) містить дев’ять видів записів і фото прикмет. Вони використовують той самий маршрут, сервіс, аудит і редактор, що й освіта. Реєстр — [profile_records.py](../app/profile_records.py): `FIELDS` (поля), `TABS` (вкладки), `SINGLE` (одна картка на особу), `REMOVABLE` (запис можна прибрати й повернути), `category()` (потрібне право).
+
+| Вид | Таблиця | Правила |
+| --- | --- | --- |
+| `assets` | `person_assets` | вид і номер обов’язкові; без дати повернення — «на руках» |
+| `appearance` | `person_appearance` | одна картка; числа в межах, десяткова кома дозволена |
+| `marks` | `person_marks`, `person_mark_photos` | татуювання, шрам, родимка, інше; до 20 чинних фото |
+| `vehicles`, `languages` | `person_vehicles`, `person_languages` | марка або мова обов’язкова |
+| `imei` | `person_imeis` | рівно 15 цифр, без повтору в однієї особи |
+| `additional`, `abroad`, `religion` | `person_additional`, `person_relatives_abroad`, `person_religion` | одна картка; є / немає / невідомо |
+
+Новий вид потрібно додати до моделі, `FIELDS`, `LABELS`, `TABS`, [emergency_catalog.py](../app/services/backups/emergency_catalog.py) та міграції; повноту перевіряє `test_every_kind_is_registered…`.
+
+Фото зберігає [mark_photos.py](../app/services/mark_photos.py) через `DocumentStorage`: тип визначається за вмістом, при помилці файл прибирається, вилучене фото лишається в історії. Складений FK `(mark_id, person_id)` не дозволяє фото вказувати на прикмету іншої особи.

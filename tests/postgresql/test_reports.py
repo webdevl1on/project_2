@@ -10,6 +10,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.database.postgresql import REVISION, require_postgresql_schema
+from app.models.profile_details import NEW_TABLE_NAMES as DETAIL_TABLES
 from app.models import ReportActing, ReportLayout
 from app.services import accounts
 from app.services.report_addresses import set_acting
@@ -46,7 +47,7 @@ def test_reports_upgrade_from_previous_head_and_unique_acting(pg_factory):
         "report_layouts",
         "report_officials",
         "report_acting",
-    }
+    } | DETAIL_TABLES
     require_postgresql_schema(engine)
     with pg_factory() as db:
         db.info["access_actor"] = actor

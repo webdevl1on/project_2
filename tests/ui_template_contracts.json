@@ -73,7 +73,7 @@
       "service-bases",
       "service-history",
       "tab-{{ key }}",
-      "{{ additional_kind }}",
+      "{{ tab_key }}",
       "{{ medical_kind }}",
       "{{ person_id }}"
     ],

@@ -5,6 +5,8 @@ that same boundary. DB-owner seed/migration tools are not HTTP user operations.
 """
 from sqlalchemy import event,inspect
 from sqlalchemy.orm import Session
+from app.models.profile_details import NEW_MODELS as DETAIL_MODELS
+from app.profile_records import category as profile_category
 from app.services import access
 
 PERSON_CATEGORIES={
@@ -15,6 +17,8 @@ PERSON_CATEGORIES={
  'personnel_tasks':'medical','person_medical_selections':'medical','person_education':'personal',
  'person_family_members':'family','person_directives':'personal',
 }
+PERSON_CATEGORIES.update({model.__tablename__:profile_category(kind) for kind,model in DETAIL_MODELS.items()})
+PERSON_CATEGORIES['person_mark_photos']=profile_category('marks')
 
 @event.listens_for(Session,'before_flush')
 def check_writes(db,ctx,instances):
@@ -35,7 +39,7 @@ def check_writes(db,ctx,instances):
     clinical={}
     def clinical_document(doc):
         if doc.person_id not in clinical:clinical[doc.person_id]=access.Repo.medical_document_ids(db,doc.person_id)
-        if doc.id in clinical[doc.person_id]:need('medical',person_id=doc.person_id)
+        if doc.id in clinical[doc.person_id] or access.Repo.medical_type(db,doc.document_type_id):need('medical',person_id=doc.person_id)
     for row in protected:
         table=row.__table__.name;pid=getattr(row,'person_id',None)
         if table=='persons' and row in db.new:
@@ -60,6 +64,7 @@ def check_writes(db,ctx,instances):
         elif table in ('person_documents','person_document_states'):
             need('documents',person_id=pid)
             if table=='person_documents':clinical_document(row)
+            elif access.Repo.medical_type(db,row.document_type_id):need('medical',person_id=pid)
         elif table in ('document_details','document_driving_categories','document_files','medical_document_links'):
             from app.models import PersonDocument
             doc=db.get(PersonDocument,row.document_id)

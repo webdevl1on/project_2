@@ -1,6 +1,8 @@
 """Authorization precedes search/count/sort/TXT; forbidden values never enter DTOs."""
 from datetime import date,datetime,UTC,timedelta
 import json,re
+from app.models.profile_details import MODELS as PROFILE_KINDS
+from app.profile_records import category as profile_category
 from app.services import access
 from app.repositories import audit_repository as Repo
 from app.utils.date_utils import format_calendar_date,format_system_timestamp
@@ -39,7 +41,7 @@ def normalized(source,row,lookup):
     if source=='access':object_type='access';object_id=row.target_user_id
     if source=='document':category='documents';object_id=row.document_id;object_type='document'
     if source=='personnel':
-        category='family' if row.entity=='family' else 'personal' if row.entity in ('education','directives') else 'medical'
+        category=profile_category(row.entity) if row.entity in PROFILE_KINDS else 'medical'
         object_type=row.entity;object_id=row.entity_id
     if source=='assignment':category='service';object_id=row.assignment_id;pid=lookup['assignments'].get(object_id)
     if source=='event':category='events';object_id=row.event_id;pid=lookup['events'].get(object_id)
@@ -60,7 +62,7 @@ def normalized(source,row,lookup):
         'actor_user_id':actor,'actor':lookup['actors'].get(actor,'Автор невідомий' if source!='account' else 'Неідентифікований'),
         'object_type':object_type,'object_id':object_id,'person_id':pid,'operation':row.operation,
         'before':clean(before or {}),'after':clean(after or {}),'reason':getattr(row,'reason',None) or '',
-        '_category':category,'_medical':source=='document' and object_id in lookup['medical_documents']}
+        '_category':category,'_medical':source=='document' and (object_id in lookup['medical_documents'] or row.document_type_id in lookup['medical_types'])}
 
 def visible(e,row):
     if e.user.role=='admin':return True

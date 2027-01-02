@@ -1,6 +1,7 @@
 """Shared Jinja setup; routers do not import each other for templates."""
 from fastapi.templating import Jinja2Templates
 from app.date_fields import BIRTH_DATE, DATE_FIELDS
+from app.profile_records import LABELS as PROFILE_LABELS, TABS as PROFILE_TABS, category as profile_category
 from app.utils.date_utils import register_date_globals
 
 def security_context(request):
@@ -30,4 +31,10 @@ def device_crl_notice(request,user):
 templates = Jinja2Templates(directory="app/templates", context_processors=[security_context])
 register_date_globals(templates.env)
 templates.env.globals["birth_date_field"] = BIRTH_DATE.metadata()
+templates.env.globals.update(
+    profile_tabs=PROFILE_TABS,
+    profile_tab_labels=[(key, label) for key, label, _ in PROFILE_TABS],
+    profile_labels=PROFILE_LABELS,
+    profile_category=profile_category,
+)
 templates.env.globals["rank_order_date_field"] = DATE_FIELDS["rank.rank_order_date"].metadata()

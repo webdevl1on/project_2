@@ -3,12 +3,13 @@ from pathlib import Path
 import re
 from sqlalchemy import inspect,text
 
-REVISION='0015_event_end_order'
+REVISION='0016_profile_details'
 
 
 def require_postgresql_schema(engine):
     from app.database.base import Base
     from app import models
+    from app.models.profile_details import NEW_TABLE_NAMES as DETAIL_TABLES
     inspector=inspect(engine)
     tables=set(inspector.get_table_names())
     if 'alembic_version' not in tables:raise ValueError('Виконайте alembic upgrade head; автоматичної міграції немає.')
@@ -31,7 +32,7 @@ def require_postgresql_schema(engine):
                        'org_staff_coverage','org_staff_imports','org_staff_import_rows','org_reassignments','positions','staff_versions'):
         expected_constraints |= {(table_name,c.name) for c in Base.metadata.tables[table_name].constraints if c.name and c.name.startswith('org_')}
     for name,table in Base.metadata.tables.items():
-        if name.startswith(('access_', 'report_')) or name in ('temporary_access','position_access_policies'):
+        if name.startswith(('access_', 'report_')) or name in DETAIL_TABLES or name in ('temporary_access','position_access_policies'):
             expected_constraints |= {(name,c.name) for c in table.constraints if c.name}
     with engine.connect() as db:
         if set(db.scalars(text('SELECT version_num FROM alembic_version')))!={REVISION}:missing.append('Alembic revision')
