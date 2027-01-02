@@ -6,12 +6,16 @@
     "use strict";
 
     function start(config) {
-        return {
+        const state = {
             layout: structuredClone(config.layout), revision: config.revision,
             editing: config.editing, mode: config.editing ? "standard" : "current",
             date: config.date, people: new Map(), overrides: new Map(), corrections: new Map(),
             undo: null, serial: 0
         };
+        // Deleted items may return via undo. Their keys still own draft-only values.
+        state.initialIds = new Set([...state.layout.reports, ...blocks(state)].map(item => item.id));
+        state.usedRoles = new Set([...roles(state), ...addresses(state).map(a => a.role)]);
+        return state;
     }
     const blocks = state => state.layout.reports.flatMap(report => report.blocks);
     const addresses = state => blocks(state).filter(block => block.type === "address");
@@ -40,15 +44,14 @@
         return Array.from(all);
     }
     function nextRole(state, base) {
-        const used = new Set([...roles(state), ...addresses(state).map(a => a.role), ...state.people.keys()]);
         let role = base;
-        for (let i = 2; used.has(role); i++) role = base + " " + i;
+        for (let i = 2; state.usedRoles.has(role); i++) role = base + " " + i;
+        state.usedRoles.add(role);
         return role;
     }
     function nextId(state) {
-        const used = new Set([...state.layout.reports, ...blocks(state)].map(item => item.id));
         let id;
-        do { id = "block-" + ++state.serial; } while (used.has(id));
+        do { id = "block-" + ++state.serial; } while (state.initialIds.has(id));
         return id;
     }
     function addBlock(state, config, report, type, previous) {

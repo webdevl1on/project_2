@@ -126,9 +126,10 @@
         card.node.scrollIntoView({block:"nearest"});
         const parts = card.parts || [];
         const index = parts.findIndex(part => part.slot === slot);
-        const field = index < 0 ? null : card.panel.querySelectorAll(".rs-field[data-enabled]")[index];
+        const field = index < 0 ? null : card.panel.querySelectorAll(".rs-field[data-enabled], .rs-body mark")[index];
         if (field) field.scrollIntoView({block:"center"});
-        (field?.querySelector("[data-manual], [data-source]") || card.toggle).focus({preventScroll:true});
+        const target = field?.matches("mark") ? field : field?.querySelector("[data-manual], [data-source]");
+        (target || card.toggle).focus({preventScroll:true});
         preview.highlight(id);
     }
 
@@ -431,7 +432,13 @@
         for (const paragraph of block.paragraphs) {
             const p = el("div");
             for (const part of paragraph) {
-                p.append(part.type === "text" ? part.text : el("mark","",catalog.fields[part.field].label));
+                if (part.type === "text") {
+                    p.append(part.text);
+                } else {
+                    const mark = el("mark","",catalog.fields[part.field].label);
+                    mark.tabIndex = -1;
+                    p.append(mark);
+                }
             }
             if (!paragraph.length) p.append(el("br"));
             body.append(p);

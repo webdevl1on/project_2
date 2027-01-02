@@ -39,6 +39,38 @@ test("layout editing uses only synthetic data and standard targets", () => {
     assert.equal(body.people,undefined);
     assert.equal(body.overrides,undefined);
 });
+test("a replacement address never inherits a removed address's acting person or corrections", () => {
+    const {state,config,report} = setup();
+    const address = report.blocks[0];
+    const manual = {field:"rank", format:"full", case:"dative", enabled:true, manual:true};
+    address.fields.push(manual);
+    config.defaults.address.push(manual);
+    const key = S.correction(address.role,manual);
+    state.overrides.set(address.id,{source:"staff",id:12});
+    state.corrections.set(key,"Тестове звання");
+    S.remove(state,report,address);
+    const fresh = S.addBlock(state,config,report,"address");
+    assert.deepEqual(S.payload(state).overrides,{});
+    assert.deepEqual(S.payload(state).corrections,{});
+    state.undo();
+    assert.notEqual(fresh.id,address.id);
+    assert.notEqual(fresh.role,address.role);
+    assert.deepEqual(S.payload(state).overrides,{[address.id]:{source:"staff",id:12}});
+    assert.deepEqual(S.payload(state).corrections,{[key]:"Тестове звання"});
+});
+test("undo of a removed report keeps its IDs and linked signature distinct from a new report", () => {
+    const {state,config,report} = setup(true);
+    const next = S.addReport(state,config);
+    const sign = next.blocks[2];
+    S.remove(state,report);
+    const fresh = S.addReport(state,config);
+    state.undo();
+    const items = [...state.layout.reports,...S.blocks(state)];
+    assert.equal(new Set(items.map(item=>item.id)).size,items.length);
+    assert.equal(new Set(S.addresses(state).map(a=>a.role)).size,3);
+    assert.equal(S.signer(state,next,sign),report.blocks[0].role);
+    assert.equal(S.signer(state,fresh,fresh.blocks[2]),next.blocks[0].role);
+});
 test("block order, limits, approval, exact undo of paragraphs", () => {
     const {state,config,report} = setup();
     const approval = S.addBlock(state,config,report,"approval");

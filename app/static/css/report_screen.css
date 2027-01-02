@@ -80,6 +80,7 @@ body.ui-shell.report-shell {height:100dvh; overflow:hidden; display:flex; flex-d
 .rs-panel details[open] > summary {margin-bottom:7px}
 .rs-body {white-space:pre-wrap; padding:12px; background:var(--color-surface-secondary); border-radius:6px}
 .rs-body mark {background:var(--color-selected); color:var(--color-text); padding:0 2px}
+.rs-body mark:focus {background:var(--color-warning-bg); color:var(--color-warning); outline:2px solid var(--color-focus); outline-offset:2px}
 @container (max-width:510px) {
     .rs-field-line {grid-template-columns:1fr 1fr}
     .rs-field-line > :last-child {grid-column:2; grid-row:1; text-align:right}

@@ -122,8 +122,11 @@ module.exports = async ({page, context, base}) => {
     assert.equal(await page.locator("#save-layout").count(),0);
     assert.equal(await page.locator(".rs-panel").count(),0);
     await click("Зберегти Word");
-    await page.locator("#rs-errors button").first().click();
-    assert.ok(await page.isVisible(".rs-panel"));
+    const missingBody = page.locator("#rs-errors button").filter({hasText:"Тіло рапорту"});
+    await missingBody.first().click();
+    assert.equal(await page.locator(".rs-body mark:focus").innerText(),"Посада");
+    await missingBody.nth(1).click();
+    assert.equal(await page.locator(".rs-body mark:focus").innerText(),"Військове звання");
     await page.locator(".rs-open .rs-toggle").click();
     await page.locator("#rs-blocks > .rs-card .rs-toggle").click();
     await choose(page.locator("#rs-blocks > .rs-card"),"Альфа");
@@ -146,6 +149,19 @@ module.exports = async ({page, context, base}) => {
     assert.equal(await divider.getAttribute("aria-valuenow"),"70");
     await divider.press("ArrowLeft");
     assert.equal(await divider.getAttribute("aria-valuenow"),"68");
+    await divider.dblclick();
+    assert.equal(await divider.getAttribute("aria-valuenow"),"50");
+    const touch = await context.newCDPSession(page);
+    try {
+        await touch.send("Emulation.setTouchEmulationEnabled",{enabled:true});
+        await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:rect.x+5,y}]});
+        await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:240,y}]});
+        await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+        assert.equal(await divider.getAttribute("aria-valuenow"),"30");
+    } finally {
+        await touch.send("Emulation.setTouchEmulationEnabled",{enabled:false});
+        await touch.detach();
+    }
     await divider.dblclick();
     assert.equal(await divider.getAttribute("aria-valuenow"),"50");
     await click("Збільшити");
@@ -174,8 +190,24 @@ module.exports = async ({page, context, base}) => {
     await click("Стандартні, за штатом");
     await wait();
     assert.doesNotMatch(await page.innerText("#rs-paper"),/Т\.в\.о\./);
+    // Hold the first current-mode preview until a newer standard-mode preview is visible.
+    const previewURL = url + "/preview";
+    let hold;
+    const held = new Promise(resolve => {hold=resolve;});
+    await page.route(previewURL,hold,{times:1});
+    await Promise.all([page.waitForRequest(previewURL),click("Поточні")]);
+    const delayed = await held;
+    const earlier = await delayed.fetch();
+    await click("Стандартні, за штатом");
+    await wait();
+    const delivered = page.waitForResponse(response => response.url() === previewURL);
+    await delayed.fulfill({response:earlier});
+    await (await delivered).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.doesNotMatch(await page.innerText("#rs-paper"),/Т\.в\.о\./);
     await click("Поточні");
     await wait();
+    assert.match(await page.innerText("#rs-paper"),/Т\.в\.о\. командира частини/);
     await card("address").getByLabel("Т.в.о.",{exact:true}).uncheck();
     await wait();
     assert.equal((await resolve()).acting,true);
@@ -205,6 +237,17 @@ doc = Document(sys.argv[1])
 text = " ".join(doc.element.itertext())
 assert "Тестові ПРИКЛАДУ" in text and "АЛЬФА" in text and "ЗРАЗКОВИЙ" in text
 `,await download.path()]);
+    // Replacing an address and then undoing must keep both offices independent.
+    const firstReport = page.locator(".rs-report").first();
+    await card("address").getByRole("button",{name:"Прибрати блок"}).click();
+    await firstReport.getByRole("button",{name:"+ Додати блок"}).click();
+    await firstReport.getByRole("button",{name:"Адресат",exact:true}).click();
+    await wait();
+    await click("Скасувати вилучення");
+    await wait();
+    assert.equal(await firstReport.locator('[data-kind="address"]').count(),2);
+    assert.equal(await page.locator("#rs-paper").getByText("Тестові ПРИКЛАДУ",{exact:true}).count(),1);
+    assert.match(await page.innerText("#rs-paper"),/Іван ЗРАЗКОВИЙ/);
     assert.deepEqual(await get(),standard);
     assert.deepEqual(failures,[]);
 
