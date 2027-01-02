@@ -1,16 +1,17 @@
-"""Report setup only. Global application_access verifies MFA, origin and CSRF."""
+"""Report settings and transient documents. Global application_access verifies MFA, origin and CSRF."""
 
 from functools import wraps
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
 from app.routers.admin import render
 from app.security.admin import require_admin
 from app.services import report_addresses as addresses
+from app.services import report_screen
 from app.services import report_storage as storage
 
 router = APIRouter(prefix="/admin/reports", dependencies=[Depends(require_admin)])
@@ -36,7 +37,10 @@ def api(handler):
     @wraps(handler)
     def call(*args, **kwargs):
         try:
-            return JSONResponse(handler(*args, **kwargs), headers=PRIVATE)
+            result = handler(*args, **kwargs)
+            if isinstance(result, Response):
+                return result
+            return JSONResponse(result, headers=PRIVATE)
         except storage.Conflict as exc:
             raise HTTPException(409, str(exc), headers=PRIVATE) from None
         except ValueError as exc:
@@ -139,4 +143,46 @@ def end(key: int, data: Data, db: DB):
 def resolve(data: Data, db: DB):
     return addresses.Addresses(db).resolve(
         data.get("office"), data.get("mode", "current"), data.get("role", "Адресат")
+    )
+
+
+@router.get("/{key}/edit", name="edit_report_layout")
+@router.get("/{key}/create", name="create_report")
+def workshop(key: int, request: Request, owner: Owner, db: DB):
+    try:
+        state = report_screen.screen(
+            db, key, request.scope["route"].name == "edit_report_layout"
+        )
+    except ValueError as exc:
+        raise HTTPException(404, str(exc), headers=PRIVATE) from None
+    response = render(request, "admin/report_screen.html", owner, screen=state)
+    response.headers.update(PRIVATE)
+    return response
+
+
+@router.post("/search")
+@api
+def search(data: Data, db: DB):
+    return report_screen.search(db, data)
+
+
+@router.post("/preview")
+@api
+def preview_document(data: Data, db: DB):
+    return report_screen.prepare(db, data)
+
+
+@router.post("/word")
+@api
+def download_word(data: Data, db: DB):
+    result = report_screen.prepare(db, data, word=True)
+    if result.errors:
+        return {"errors": result.errors}
+    return Response(
+        result.docx,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            **PRIVATE,
+            "Content-Disposition": 'attachment; filename="report.docx"',
+        },
     )

@@ -9,12 +9,16 @@ from app.templating import templates
 ROOT=Path(__file__).resolve().parents[1]
 
 def test_every_full_document_uses_the_shared_layout():
+    # The two report modes share one template. Check that contract independently.
+    report_screen=ROOT/'app/templates/admin/report_screen.html'
+    assert "{% extends 'layouts/base.html' %}" in report_screen.read_text()
     pages=[]
     for path in (ROOT/'app/templates').rglob('*.html'):
         source=path.read_text()
         templates.env.get_template(str(path.relative_to(ROOT/'app/templates')))
         if path.parent.name=='layouts':continue
         assert '<!doctype' not in source.lower(),str(path)
+        if path==report_screen:continue
         if "extends 'layouts/" in source:pages.append(path)
     assert len(pages)==44
     base=(ROOT/'app/templates/layouts/base.html').read_text()

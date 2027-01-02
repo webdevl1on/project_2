@@ -1,0 +1,65 @@
+{% extends 'layouts/base.html' %}
+{% block title %}{{ 'Редагування макета' if screen.editing else 'Створення рапорту' }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/report_screen.css">{% endblock %}
+{% block body_class %}report-shell{% endblock %}
+{% block workspace_class %}report-workspace{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<header class="rs-header {{ 'rs-layout' if screen.editing }}">
+  <a href="/admin/reports" class="btn btn-sm btn-outline-secondary">← Макети</a>
+  <div class="rs-heading">
+    <h1>{{ 'Макет' if screen.editing else 'Рапорт' }}: {{ screen.name }}</h1>
+    <span>{{ 'Зміни стануть стандартом для всіх нових рапортів' if screen.editing else 'Зміни тексту й даних лишаться тільки в цьому рапорті' }}</span>
+  </div>
+  {% if screen.editing %}
+  <a href="/admin/reports" class="btn btn-sm btn-outline-secondary">Скасувати</a>
+  <button type="button" id="save-layout" class="btn btn-primary btn-sm">Зберегти макет</button>
+  {% else %}
+  <button type="button" id="save-word" class="btn btn-primary btn-sm">Зберегти Word</button>
+  {% endif %}
+</header>
+<div id="rs-message" role="status" hidden></div>
+<div class="rs-mobile" role="group" aria-label="Панель рапорту">
+  <button type="button" data-panel="editor" aria-pressed="true">Редагування</button>
+  <button type="button" data-panel="preview" aria-pressed="false">Перегляд</button>
+</div>
+<div id="rs-split" data-panel="editor">
+  <section id="rs-editor" aria-label="Блоки рапорту" tabindex="0">
+    <div id="rs-errors" hidden></div>
+    {% if not screen.editing %}
+    <div class="rs-mode">
+      <strong>Адресати</strong>
+      <div role="group" aria-label="Джерело адресатів">
+        <button type="button" data-mode="standard" aria-pressed="false">Стандартні, за штатом</button>
+        <button type="button" data-mode="current" aria-pressed="true">Поточні</button>
+      </div>
+    </div>
+    {% endif %}
+    <div id="rs-blocks"></div>
+  </section>
+  <div id="rs-divider" tabindex="0" role="separator" aria-orientation="vertical"
+       aria-controls="rs-editor rs-preview" aria-label="Ширина панелі редагування"
+       aria-valuenow="50" aria-valuemin="30" aria-valuemax="70" title="Перетягніть або натисніть стрілки. Подвійне натискання повертає 50 %"></div>
+  <section id="rs-preview" aria-label="Перегляд Word">
+    <div class="rs-toolbar">
+      <strong>Перегляд Word</strong>
+      <div class="d-flex align-items-center gap-1">
+        <button type="button" id="rs-fit" class="btn btn-sm btn-outline-secondary" aria-pressed="true">За шириною</button>
+        <button type="button" id="rs-minus" class="btn btn-sm btn-outline-secondary" aria-label="Зменшити">−</button>
+        <output id="rs-zoom"></output>
+        <button type="button" id="rs-plus" class="btn btn-sm btn-outline-secondary" aria-label="Збільшити">+</button>
+      </div>
+    </div>
+    <div id="rs-scroll" tabindex="0" aria-label="Аркуш рапорту">
+      <article id="rs-paper" aria-label="Аркуш A4"></article>
+    </div>
+    <small>Точний поділ на сторінки буде у файлі Word.</small>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script id="rs-config" type="application/json">{{ screen | tojson }}</script>
+<script src="/static/js/report_state.js"></script>
+<script src="/static/js/report_preview.js"></script>
+<script src="/static/js/report_screen.js"></script>
+{% endblock %}

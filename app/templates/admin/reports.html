@@ -58,6 +58,8 @@
             <div class="{{ 'fw-semibold text-primary' if addr.acting else '' }}">{{ addr.position }}{% if addr.person %} · {% endif %}{{ person(addr) }}</div>
           {% else %}Без адресатів{% endfor %}</td>
           <td><div class="d-flex flex-wrap gap-2 justify-content-end">
+            <a href="/admin/reports/{{ row.id }}/create" class="btn btn-sm btn-primary">Створити рапорт</a>
+            <a href="/admin/reports/{{ row.id }}/edit" class="btn btn-sm btn-outline-primary">Редагувати макет</a>
             <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#layout-dialog" data-action="copy">Копіювати</button>
             <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#layout-dialog" data-action="rename">Перейменувати</button>
             <button class="btn btn-sm btn-outline-danger" data-disable>Вимкнути</button>
@@ -67,7 +69,6 @@
       </tbody>
     </table>
   </div>
-  <p class="form-text">Створення рапорту та редагування блоків з’являться на наступному етапі.</p>
 </section>
 {% for kind in ['layout','acting'] %}
 <div class="modal fade" id="{{ kind }}-dialog" aria-labelledby="{{ kind }}-title" tabindex="-1">

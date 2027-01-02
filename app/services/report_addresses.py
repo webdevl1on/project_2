@@ -25,7 +25,7 @@ def _target(row):
     )
 
 
-def _label(values):
+def person_label(values):
     return " ".join(
         filter(
             None,
@@ -94,16 +94,21 @@ class Addresses:
             )
         return official_forms(self.db, official)
 
-    def _resolve(self, source, key, mode):
+    def _resolve(self, source, key, mode, local=None):
         acting = self.appointments.get((source, key)) if mode == "current" else None
+        if local is not None:
+            acting = local
         warnings = []
         values = {}
         vacant = True
+        person_id = None
         try:
             office = self._office(source, key)
             holder, standard = self._standard(source, key, office)
             values = position_forms(office, bool(acting))
             if acting:
+                if acting == "pending":
+                    raise ValueError("Виберіть виконувача обов’язків.")
                 if holder is not None and holder == (
                     acting.person_id if source == "staff" else acting.official_id
                 ):
@@ -111,11 +116,13 @@ class Addresses:
                         "Виконувач уже обіймає цю посаду. Поверніть штатного."
                     )
                 person = self._performer(acting)
+                person_id = acting.person_id
                 if not office.name_genitive:
                     warnings.append("Бракує родового відмінка цільової посади.")
                 vacant = False
             else:
                 person = standard
+                person_id = holder if source == "staff" else None
                 vacant = holder is None
                 if vacant:
                     warnings.append(
@@ -133,23 +140,43 @@ class Addresses:
             warnings.append(str(exc))
         return {
             "values": {k: v or "" for k, v in values.items()},
+            "person_id": person_id,
             "vacant": vacant,
             "acting": bool(acting),
             "warnings": warnings,
         }
 
-    def resolve(self, office, mode="current", role="Адресат"):
+    def for_report(self, office, mode, role, override=None):
+        """Resolve a transient selection without changing the saved appointment."""
         if mode not in ("standard", "current"):
             raise ValueError("Невідомий режим адресата.")
         validate_role(role)
-        key = (*reference(office), mode)
-        if key not in self._cache:
-            self._cache[key] = self._resolve(*key)
-        item = self._cache[key]
+        source, key = reference(office)
+        if override is None or override == "standard":
+            lookup = (source, key, "standard" if override else mode)
+            if lookup not in self._cache:
+                self._cache[lookup] = self._resolve(*lookup)
+            item = self._cache[lookup]
+        else:
+            local = "pending" if override == "pending" else self.performer(override)
+            item = self._resolve(source, key, mode, local)
         return {
             **item,
             "values": {role + ":" + k: v for k, v in item["values"].items()},
         }
+
+    def performer(self, ref):
+        kind, person = reference(ref)
+        if kind == "staff":
+            return ReportActing(person_id=person)
+        return ReportActing(
+            official_id=person, holder_version=self._office(kind, person).holder_version
+        )
+
+    def resolve(self, office, mode="current", role="Адресат"):
+        result = self.for_report(office, mode, role)
+        result.pop("person_id")
+        return result
 
     def summary(self, office, mode="current"):
         item = self.resolve(office, mode)
@@ -159,7 +186,7 @@ class Addresses:
             "available": bool(values),
             "position": values.get("position:nominative")
             or f"{source} · ID {office['id']}",
-            "person": _label(values),
+            "person": person_label(values),
             "warnings": item["warnings"],
             "acting": item["acting"],
         }
@@ -223,16 +250,12 @@ def set_acting(db, office, performer, *, expected=None):
         ):
             raise ValueError("Штатна особа не може заміщати себе.")
         stamp = now()
-        new = ReportActing(started_by=actor, started_at=stamp)
+        new = addresses.performer(performer)
+        new.started_by, new.started_at = actor, stamp
         if source == "staff":
             new.position_id = key
         else:
             new.office_id = key
-        if kind == "staff":
-            new.person_id = person
-        else:
-            new.official_id = person
-            new.holder_version = addresses._office(kind, person).holder_version
         addresses._performer(new)
         if old:
             old.ended_at, old.ended_by = stamp, actor
