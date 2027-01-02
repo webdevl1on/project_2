@@ -1,0 +1,32 @@
+{% extends 'layouts/base.html' %}
+{% block title %}Імпорт людей{% endblock %}
+{% block workspace_class %}ui-content-narrow{% endblock %}
+{% block content %}
+<h1>Імпорт людей з Excel</h1>
+{% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+{% if added is not none and added is defined %}<p class="alert alert-success" role="status">Додано людей: {{ added }}. Пропущено: {{ skipped }}. <a href="/persons">Відкрити список людей</a></p>{% endif %}
+{% if prepared is defined %}
+<dl class="row" data-import-counts>{% for key,label in [('new','Буде додано'),('possible','Можливо, вже є'),('exists','Уже є (пропустимо)'),('errors','З помилками')] %}<dt class="col-6">{{ label }}</dt><dd class="col-6" data-count="{{ key }}">{{ prepared.counts[key] }}</dd>{% endfor %}</dl>
+{% if prepared.ignored %}<p class="alert alert-warning">Ці колонки не завантажуються: {{ prepared.ignored|join(', ') }}.</p>{% endif %}
+{% if prepared.errors %}<div class="alert alert-danger" role="alert"><p class="mb-1">Виправте ці рядки у файлі й завантажте його ще раз. Поки що нікого не додано.</p><ul class="mb-0">{% for item in prepared.errors %}<li>Рядок {{ item.row }}: {{ item.problems|join(' ') }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/admin/people-import/confirm">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token or '' }}">
+{% if token and prepared.counts.possible %}<p>Тих, хто «можливо, вже є», програма пропустить. Якщо це інша людина, поставте позначку в її рядку.</p>{% endif %}
+<div class="table-responsive"><table class="table"><thead><tr><th>Рядок</th><th>Що буде</th><th>ПІБ</th><th>Стать</th><th>Дата народження</th><th>РНОКПП</th><th>Жетон</th><th>Звання</th><th>Наказ про звання</th></tr></thead><tbody>
+{% for row in prepared.rows %}<tr data-status="{{ row.status }}"><td>{{ row.row }}</td>
+<td>{% if row.status=='new' %}Додати{% elif row.status=='exists' %}<a href="/person_full_info/{{ row.person_id }}">Уже є</a>{% else %}{% if row.person_id %}<a href="/person_full_info/{{ row.person_id }}">Можливо, вже є</a>{% else %}Можливо, повтор{% endif %}{% if token %}<label class="d-block"><input type="checkbox" name="add" value="{{ row.row }}"> Це інша людина, додати</label>{% endif %}{% endif %}{% for note in row.notes %}<div class="small text-secondary">{{ note }}</div>{% endfor %}</td>
+<td>{{ row.shown.person }}</td><td>{{ row.shown.sex }}</td><td>{{ row.shown.birth }}</td><td>{{ row['values'].tax_number or '—' }}</td><td>{{ row['values'].personal_number or '—' }}</td><td>{{ row.shown.rank }}</td><td>{{ row.shown.order }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if token and (prepared.counts.new or prepared.counts.possible) %}<button class="btn btn-primary my-3">Додати людей</button>{% elif token %}<p>Усі люди з файлу вже є в програмі.</p>{% endif %}
+<a class="btn btn-outline-secondary my-3" href="/admin/people-import">{{ 'Завантажити інший файл' if token else 'Завантажити виправлений файл' }}</a>
+</form>
+{% else %}
+<ol><li>Завантажте порожній шаблон.</li><li>Заповніть аркуш «Люди»: одна людина в рядку.</li><li>Оберіть файл і натисніть «Перевірити». До підтвердження нікого не буде додано.</li></ol>
+<p><a class="btn btn-outline-primary" href="/admin/people-import/template.xlsx">Завантажити шаблон</a></p>
+<form method="post" enctype="multipart/form-data" action="/admin/people-import/preview">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="file" class="form-label">Заповнений файл (.xlsx)</label><input type="file" class="form-control" id="file" name="file" accept=".xlsx" required>
+<button class="btn btn-primary my-3">Перевірити</button></form>
+<details><summary>Що писати в колонках</summary><div class="table-responsive"><table class="table"><thead><tr><th>Колонка</th><th>Обов’язкова</th><th>Що писати</th></tr></thead><tbody>{% for key,label,required,hint,example in columns %}<tr><td>{{ label }}</td><td>{{ 'так' if required else 'ні' }}</td><td>{{ hint }}</td></tr>{% endfor %}</tbody></table></div></details>
+{% endif %}
+{% endblock %}

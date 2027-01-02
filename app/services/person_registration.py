@@ -11,8 +11,8 @@ from app.validators.name_cases import sex
 from app.services.service_person_checking import ServicePersonCheck
 
 
-def register_person(db, data):
-    with service_transaction(db):
+def register_person(db, data, *, commit=True):
+    with service_transaction(db, commit=commit):
         try:
             sex(data.get("sex"))
         except ValueError as error:
@@ -45,6 +45,7 @@ def register_person(db, data):
         person = ServicePersonCreate.create_person(data, db, commit=False)
         current_name = PersonRepository.current_name(db, person.person_id)
         save_personal(db, current_name, person.sex, data)
-        ServicePersonRankFunc.add_rank(person.person_id, {"rank_id": rank_id}, db, commit=False)
+        ServicePersonRankFunc.add_rank(person.person_id, {
+            "rank_id": rank_id, **{key: data.get(key) for key in ("rank_order_number", "rank_order_day", "rank_order_month", "rank_order_year")}}, db, commit=False)
     db.refresh(person)
     return person

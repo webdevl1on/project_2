@@ -45,9 +45,10 @@ from app.routers import contacts
 app.include_router(contacts.router)
 from app.routers import service_chronology
 app.include_router(service_chronology.router)
-from app.routers import service_bases, admin_tcc
+from app.routers import service_bases, admin_tcc, person_import
 app.include_router(service_bases.router)
 app.include_router(admin_tcc.router)
+app.include_router(person_import.router)
 from app.routers import accounts, documents
 app.include_router(accounts.router)
 app.include_router(documents.router)

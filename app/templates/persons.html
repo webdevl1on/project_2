@@ -6,7 +6,7 @@
 {% block body_class %}table-page{% endblock %}
 {% from 'components/ui.html' import page_header %}
 {% block content %}
-{% call page_header('Люди','Особовий склад · актуальні відомості та облікові дані') %}<a class="btn btn-primary" href="/persons/new">Додати людину</a>{% endcall %}
+{% call page_header('Люди','Особовий склад · актуальні відомості та облікові дані') %}{% if security_user is defined and security_user and security_user.role=='admin' %}<a class="btn btn-outline-primary" href="/admin/people-import">Імпорт з Excel</a> {% endif %}<a class="btn btn-primary" href="/persons/new">Додати людину</a>{% endcall %}
 <form method="get" action="/persons" class="d-flex gap-2 flex-wrap mb-2" aria-label="Сортування людей">
 <label class="small">Сортування<select class="form-select form-select-sm" name="sort_by">{% for key,label in [('surname','Прізвище'),('name',"Ім’я"),('birth_year','Дата народження'),('rank','Звання'),('id','ID')] %}<option value="{{ key }}" {{ 'selected' if sort_by==key else '' }}>{{ label }}</option>{% endfor %}</select></label>
 <label class="small">Напрямок<select class="form-select form-select-sm" name="direction"><option value="asc" {{ 'selected' if direction=='asc' else '' }}>За зростанням</option><option value="desc" {{ 'selected' if direction=='desc' else '' }}>За спаданням</option></select></label>

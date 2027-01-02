@@ -80,6 +80,12 @@ class PersonRepository:
         return db.get(Rank, rank_id)
 
     @staticmethod
+    def identity_rows(db):
+        """Every person with each stored name, former ones included; a person without names once."""
+        return db.execute(select(Person, PersonName).outerjoin(PersonName, PersonName.person_id == Person.person_id)
+                          .order_by(Person.person_id)).all()
+
+    @staticmethod
     def ranks(db):
         return db.query(Rank).order_by(Rank.rank_id).all()
 

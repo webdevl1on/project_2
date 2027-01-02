@@ -3,7 +3,7 @@ TABLES={
  'report_layouts':'Макети рапортів','report_officials':'Посадові особи частини','report_acting':'Т.в.о. для рапортів',
  'persons':'Анкетні дані','person_names':'Історія ПІБ','person_name_cases':'Відмінювання ПІБ',
  'person_ranks':'Історія звань','ranks':'Звання','person_service_history':'Історична служба',
- 'person_assignments':'Історія призначень','person_position_mirages':'Міражі',
+ 'person_assignments':'Історія призначень','person_position_mirages':'Заплановані призначення',
  'person_service_bases':'Підстави служби','person_contacts':'Контакти','person_birthplaces':'Місця народження',
  'person_addresses':'Адреси','person_family_members':'Сім’я','person_education':'Освіта','person_directives':'Директиви',
  'passports':'Паспорти','person_documents':'Документи','person_document_states':'Наявність документів',

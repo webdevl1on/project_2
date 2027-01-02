@@ -17,7 +17,7 @@ def label(person, key, periods):
     index = next(i for i,p in enumerate(periods) if f"date:{p['start']}:{p['end']}" == key.removeprefix('jf_'))
     cell = person['cells'][index]
     if cell.get('filter_label'):return cell['filter_label']
-    return cell.get('event_type_name',cell['name'])+(' · '+cell['subtype'] if cell.get('subtype') else '')+(' · Міраж' if cell.get('mirage') else '')
+    return cell.get('event_type_name',cell['name'])+(' · '+cell['subtype'] if cell.get('subtype') else '')+(' · Заплановано' if cell.get('mirage') else '')
 
 
 def apply_filters(people, raw, periods):

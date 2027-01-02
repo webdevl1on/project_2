@@ -35,7 +35,7 @@ def state_on(events, on):
                   description='; '.join(r['type_name'] + (' · ' + r['subtype_name'] if r['subtype_name'] else '') + ': ' + r['period'] +
                   ('; орієнтовно до ' + day_label(date.fromisoformat(r['planned_end'])) if r['planned_end'] else '') for r in relevant.values()) or result['name'])
     if unresolved: result['description'] += '; завершення не підтверджене'
-    if result['mirage']: result['description'] = 'Міраж (план). ' + result['description']
+    if result['mirage']: result['description'] = 'Заплановано. ' + result['description']
     return result
 
 
@@ -138,7 +138,7 @@ def calendar_projection(events, periods, types):
         distribution = Counter((r['code'],r.get('subtype') or '',bool(r.get('mirage'))) for r in states)
         cell['filter_value']=json.dumps(sorted((*state,days) for state,days in distribution.items()),ensure_ascii=False,separators=(',',':'))
         type_names={t.event_type:t.event_name for t in types.values()}
-        parts=[('Служба (розрах.)' if code=='__base__' else presentation(code,type_names.get(code))['name'])+(' · '+subtype if subtype else '')+(' · Міраж' if mirage else '')+f' — {days} дн.' for (code,subtype,mirage),days in sorted(distribution.items())]
+        parts=[('Служба (розрах.)' if code=='__base__' else presentation(code,type_names.get(code))['name'])+(' · '+subtype if subtype else '')+(' · Заплановано' if mirage else '')+f' — {days} дн.' for (code,subtype,mirage),days in sorted(distribution.items())]
         cell['filter_label']='; '.join(parts)
         if not same: cell['subtype']=cell['filter_label']
         cells.append(cell)

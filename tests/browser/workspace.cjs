@@ -129,7 +129,7 @@ module.exports=async({context,base})=>{
    const response=await context.request.post(base+'/personnel/mirages',{form:{person_id:'1',position_id:'3',note:'Тестовий план'}});assert.equal(response.status(),200);
    await page.reload();
    assert.match(await row(30).locator('.assignment-summary').innerText(),/Вакантна/);
-   assert.match(await row(30).locator('.assignment-mirage').innerText(),/Міраж/);
+   assert.match(await row(30).locator('.assignment-mirage').innerText(),/Заплановано/);
    assert.equal(await row(30).locator('.assignment-mirage a').getAttribute('href'),'/person_full_info/1');
    assert.equal(await row(30).locator('[data-column-key="row_number"] a').count(),0);
   });

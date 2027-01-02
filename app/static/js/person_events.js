@@ -95,7 +95,7 @@
             const title = document.createElement('strong'); title.textContent = record.type_name + (record.subtype_name ? ' · ' + record.subtype_name : '');
             const color = model.types.find(kind => kind.id === record.event_type_id)?.color;
             if (color && CSS.supports('border-color', color)) card.style.borderLeft = `4px solid ${color}`;
-            const period = document.createElement('p'); period.className = 'mb-1'; period.textContent = (record.mirage ? 'Міраж · ' : '') + record.period + (record.legacy_future_end ? ' — перевірте стару майбутню дату у фактичному полі; плановий строк тепер задається окремо' : '');
+            const period = document.createElement('p'); period.className = 'mb-1'; period.textContent = (record.mirage ? 'Заплановано · ' : '') + record.period + (record.legacy_future_end ? ' — перевірте стару майбутню дату у фактичному полі; плановий строк тепер задається окремо' : '');
             const detail = document.createElement('dl'); detail.className = 'small mb-1';
             for (const name of ['duration', 'planned_end', 'order_number', 'order_date', 'end_order_number', 'end_order_date', 'purpose', 'location', 'note', 'event_status']) {
                 if (record[name] === null || record[name] === '') continue;

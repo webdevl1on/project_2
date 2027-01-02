@@ -22,7 +22,7 @@ def today():
 def official_start(start, previous=None):
     exact_date(start)
     if start != previous and start > today() + timedelta(days=1):
-        raise ValueError("Початок офіційного призначення дозволений не пізніше завтра (Europe/Kyiv). Для планування використайте Міраж.")
+        raise ValueError("Початок офіційного призначення дозволений не пізніше завтра (Europe/Kyiv). Для планування додайте заплановане призначення.")
 
 
 def editable(record):

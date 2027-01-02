@@ -8,11 +8,11 @@ module.exports=async({context,base})=>{
  await page.goto(base+'/person-positions');await page.evaluate(()=>localStorage.clear());await page.reload();
  const date=await page.locator('#position-filters [name="as_of"]').inputValue();
  await openAssignment(row(30));
- let attach=row(30).locator('details').filter({has:page.locator('summary',{hasText:'Додати Міраж'})});
+ let attach=row(30).locator('details').filter({has:page.locator('summary',{hasText:'Запланувати призначення'})});
  await attach.locator('summary').click();await attach.locator('[name="person_id"]').selectOption('3');await submit(attach,'Додати попереднє закріплення');
  await page.goto(base+'/person-positions?mirage=with');
  assert.equal(await page.locator('#person-positions tbody tr').count(),1);
- assert.match(await row(30).innerText(),/Вакантна/);assert.match(await row(30).innerText(),/Міраж/);
+ assert.match(await row(30).innerText(),/Вакантна/);assert.match(await row(30).innerText(),/Заплановано/);
  console.log('PASS personnel: mirage on a vacant position preserves vacancy and has its own filter');
  await openAssignment(row(30));
  const convert=row(30).locator('details').filter({has:page.locator('summary',{hasText:'Оформити призначення'})});

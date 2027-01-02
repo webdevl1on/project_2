@@ -26,7 +26,7 @@
                 const td = node('td', null, `event-day-cell event-tone-${cell.tone}`), choose = node('span');choose.dataset.columnValue='';
                 choose.append(node('span',cell.calculated?'Служба':cell.event_type_name || cell.name || cell.label,'event-cell-type'));
                 if(cell.code==='__pending__')choose.prepend(node('small','⚠ Завершення','event-cell-plan')); if(cell.subtype)choose.append('\n',node('small',cell.subtype,'event-cell-subtype'));
-                if(cell.mirage){td.classList.add('event-mirage');choose.prepend(node('small','Міраж','event-cell-plan'));}
+                if(cell.mirage){td.classList.add('event-mirage');choose.prepend(node('small','Заплановано','event-cell-plan'));}
                 td.dataset.columnKey=`date:${model.buckets[index].start}:${model.buckets[index].end}`;
                 EventUI.colour(td,cell);
                  choose.title = cell.description; choose.setAttribute('aria-label', `${person.name}: ${cell.description}`);  td.append(choose); tr.append(td);
@@ -50,7 +50,7 @@
             const item = node('article', null, 'event-record-card'); item.dataset.journalEventId = record.event_id;
             const meta = model.types.find(kind => kind.id === record.event_type_id)?.presentation;
             if (meta) item.append(EventUI.badge({...meta,subtype:record.subtype_name,mirage:record.mirage}));
-            const body = node('div', null, 'event-record-body'); body.append(node('strong',record.mirage?'Міраж · '+record.period:record.period));
+            const body = node('div', null, 'event-record-body'); body.append(node('strong',record.mirage?'Заплановано · '+record.period:record.period));
             if(record.planned_end)body.append(node('p','Орієнтовно до '+record.planned_end.split('-').reverse().join('.')));
             body.append(node('p',record.completion_confirmed?'Завершення підтверджене':'Завершення не підтверджене'));
             for (const value of [record.subtype_name, record.purpose, record.location, record.note, record.event_status]) if (value) body.append(node('p', value));

@@ -9,7 +9,7 @@
 <form method="get" class="staff-history-toolbar border rounded p-2 mb-3 d-flex flex-wrap gap-2 align-items-end">
 <label class="flex-grow-1">Версія штату<select name="version_id" class="form-select form-select-sm" data-history-version>{% for v in versions %}<option value="{{ v.id }}" {% if chosen and v.id==chosen.id %}selected{% endif %}>{{ structure_names.get(v.staff_structure_id,'') }} · {{ v.name }} · {{ format_calendar_date(v.valid_from) }} — {{ format_calendar_date(v.valid_to) if v.valid_to else 'по цей час' }}</option>{% endfor %}</select></label>
 <label class="flex-grow-1">Пошук посади<input name="q" type="search" class="form-control form-control-sm" value="{{ search }}" placeholder="Номер, повна або коротка назва"></label><button class="btn btn-primary btn-sm">Показати</button></form>
-<p class="small text-body-secondary">Історичні призначення за фактичними датами. Обидві межі включені. Початок нового офіційного призначення — не пізніше завтра (Europe/Kyiv); віддалене планування — через Міражі.</p>
+<p class="small text-body-secondary">Історичні призначення за фактичними датами. Обидві межі включені. Початок нового офіційного призначення — не пізніше завтра (Europe/Kyiv); пізніші призначення додавайте як заплановані.</p>
 {% macro card(record,position) %}
 <article class="assignment-card border rounded p-2 my-2" data-assignment-id="{{ record.id }}">
 <strong>{{ person_names.get(record.person_id,'Без ПІБ') }}</strong><div>{{ format_calendar_date(record.assigned_from) }} — {{ format_calendar_date(record.assigned_to) if record.assigned_to else 'по цей час' }}</div>

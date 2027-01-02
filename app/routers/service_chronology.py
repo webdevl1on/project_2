@@ -64,7 +64,7 @@ async def change_mirage(request:Request,key:int,action:str,db:Session=Depends(ge
             return {'token':sign(payload,'mirage'),'message':message}
         if action=='convert':
             payload=verify(data['token'],'mirage')
-            if payload['id']!=key:raise ValueError('Підтвердження належить іншому Міражу.')
+            if payload['id']!=key:raise ValueError('Підтвердження належить іншому запланованому призначенню.')
             mirage.convert(db,payload,data.get('confirmed')=='on',actor_id=personal_actor(request,db));return {'ok':True}
         raise ValueError('Невідома дія.')
     except (ValueError,KeyError) as error:return JSONResponse({'detail':str(error)},status_code=409)
