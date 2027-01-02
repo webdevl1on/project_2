@@ -13,6 +13,10 @@ class GeographyRepository:
         return db.get(GeoUnit, key)
 
     @staticmethod
+    def units(db, keys):
+        return list(db.scalars(select(GeoUnit).where(GeoUnit.id.in_(keys))))
+
+    @staticmethod
     def search(db, kind, query, parent_id=None):
         # Recursive ancestry scopes settlements even when district/community is omitted.
         stmt = select(GeoUnit).where(GeoUnit.kind == kind)

@@ -36,7 +36,7 @@
     const editor=row=>row.querySelector('[data-assignment-editor]');
     const button=row=>row.querySelector('[data-assignment-toggle]');
     function collapse(row){editor(row).hidden=true;row.classList.remove('assignment-editing');button(row).setAttribute('aria-expanded','false');}
-    function open(row){if(opened&&opened!==row)collapse(opened);editor(row).hidden=false;row.classList.add('assignment-editing');button(row).setAttribute('aria-expanded','true');opened=row;}
+    function open(row){window.ProfileDates?.enhance(editor(row));if(opened&&opened!==row)collapse(opened);editor(row).hidden=false;row.classList.add('assignment-editing');button(row).setAttribute('aria-expanded','true');opened=row;}
     table.querySelectorAll('[data-assignment-editor]').forEach(node=>{
         const row=node.closest('tr'),snapshots=new Map();
         const values=form=>JSON.stringify([...new FormData(form)].filter(([key])=>!['token','csrf'].includes(key)));

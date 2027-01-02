@@ -34,6 +34,11 @@
             <input class="form-control" id="tax_number" name="tax_number" {% if security_user and not acl_allow('documents','edit',person_id=person_id|default(none)) %}disabled{% endif %} inputmode="numeric"
                 value="{{ form_data.get('tax_number', '') }}">
         </div>
+        <div class="col-md-6">
+            <label class="form-label" for="personal_number">Номер жетона</label>
+            <input class="form-control" id="personal_number" name="personal_number" maxlength="100" autocomplete="off"
+                value="{{ form_data.get('personal_number') or '' }}">
+        </div>
         {{ date_input(birth_date_field, "birth", form_data) }}
         <div class="col-12">
             <button class="btn btn-primary" type="submit">{{ submit_label or "Зберегти" }}</button>

@@ -57,6 +57,7 @@ def build_person_form_data(person, current_name):
         "name": current_name.name if current_name else "",
         "patronymic": current_name.patronymic if current_name else "",
         "sex": person.sex or "",
+        "personal_number": person.personal_number or "",
         "tax_number": person.tax_number or "",
         "birth_day": person.birth_day or "",
         "birth_month": person.birth_month or "",
@@ -67,7 +68,7 @@ def build_person_form_data(person, current_name):
 @router.post("/persons/new")
 async def create_person_from_form(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
-    allowed = {"sex", "tax_number", "birth_day", "birth_month", "birth_year", "rank_id", *NAME_PARTS}
+    allowed = {"sex", "tax_number", "personal_number", "birth_day", "birth_month", "birth_year", "rank_id", *NAME_PARTS}
     for kind in NAME_PARTS:
         allowed.update(f"{kind}_{case}" for case in CASES if case != "nominative")
         allowed.update((f"{kind}_verified", f"{kind}_bound_base", f"{kind}_bound_sex"))
@@ -110,7 +111,7 @@ def get_edit_person_page(person_id: int, request: Request, db: Session = Depends
             "form_action": f"/persons/{person_id}/edit",
             "page_title": f"Редагувати людину #{person_id}",
             "submit_label": "Зберегти зміни",
-            "cancel_url": f"/person_detail/{person_id}",
+            "cancel_url": f"/person_full_info/{person_id}",
         },
     )
 
@@ -127,6 +128,7 @@ def update_person_from_form(
     birth_month: Annotated[str | None, Form()] = None,
     birth_year: Annotated[str | None, Form()] = None,
     sex: Annotated[str | None, Form()] = None,
+    personal_number: Annotated[str | None, Form()] = None,
     db: Session = Depends(get_db),
 ):
     form_data = {
@@ -147,6 +149,8 @@ def update_person_from_form(
     if e and not e.allowed('documents','edit',person_id=person_id):form_data['tax_number']=person_details(db,person_id)['person'].tax_number
     if sex is not None:
         form_data["sex"] = sex
+    if personal_number is not None:
+        form_data["personal_number"] = personal_number
     try:
         person = ServicePersonCreate.update_person(person_id, form_data, db)
     except ValueError as error:
@@ -160,16 +164,21 @@ def update_person_from_form(
                 "form_action": f"/persons/{person_id}/edit",
                 "page_title": f"Редагувати людину #{person_id}",
                 "submit_label": "Зберегти зміни",
-                "cancel_url": f"/person_detail/{person_id}",
+                "cancel_url": f"/person_full_info/{person_id}",
             },
             status_code=400,
         )
 
-    return RedirectResponse(url=f"/person_detail/{person.person_id}", status_code=303)
+    return RedirectResponse(url=f"/person_full_info/{person.person_id}", status_code=303)
 
-#Коротка інформація про людину
+# Коротка картка не використовується: старі посилання ведуть до повної анкети.
 @router.get("/person_detail/{person_id}")
-def get_person_page(person_id: int, request: Request, db: Session = Depends(get_db)):
+def open_full_profile(person_id: int):
+    return RedirectResponse(f"/person_full_info/{person_id}", 303)
+
+
+# Сторінку короткої картки збережено без маршруту, щоб її можна було повернути.
+def get_person_page(person_id: int, request: Request, db: Session):
     from app.services.access_views import scoped,profile
     if scoped(db) is not None:
         return templates.TemplateResponse(request=request,name='person_access.html',context=profile(db,person_id))

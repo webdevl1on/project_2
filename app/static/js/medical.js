@@ -81,7 +81,7 @@
   if(!list.children.length)list.append(el('p',kind==='tasks'?'Відкритих завдань немає. Для історії увімкніть показ завершених.':'Записів немає.'));
   if(kind==='exams'){panel.querySelector('[data-active-exam]').textContent=state.active_warning||(state.active_exam?`Активне ВЛК №${state.active_exam.id}: ${meta.fitness[state.active_exam.fitness]||'Придатність не зазначена'} (${state.selection.exam_id?'ручний вибір':'автоматично'})`:'Актуальне ВЛК не визначено');panel.querySelector('[data-exam-auto]').hidden=!state.can_edit;}
   if(kind==='tasks'){const pending=panel.querySelector('[data-pending-exams]');pending.replaceChildren(el('h3',`Непройдені ВЛК: ${state.pending_exams.length}`,'h6'));for(const r of state.pending_exams)related(pending,'exams',r.id);for(const warning of state.warnings)pending.append(el('p',warning,'text-warning'));
-   const audit=panel.querySelector('[data-medical-audit]');audit.replaceChildren(...state.audit.map(r=>el('p',`${r.occurred_at} · користувач №${r.actor_id} · ${r.entity} №${r.entity_id} · ${r.operation} · ${JSON.stringify(ProfileDates.display(r.changes))}`,'small text-break')));
+   const audit=panel.querySelector('[data-medical-audit]');audit.replaceChildren(...state.audit.map(r=>el('p',`${ProfileDates.stamp(r.occurred_at)} · користувач №${r.actor_id} · ${r.entity} №${r.entity_id} · ${r.operation} · ${JSON.stringify(ProfileDates.display(r.changes))}`,'small text-break')));
   }
  }}
  async function load(){state=await request(base);render();}

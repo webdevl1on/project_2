@@ -12,6 +12,7 @@ class ServicePersonCreate:
         with service_transaction(db, commit=commit):
             person_data = DataGroupValidate.validate_person_base_data(data)
             person_data["sex"] = sex(data.get("sex"))
+            person_data["personal_number"] = data.get("personal_number")
             name_data = DataGroupValidate.validate_name_data(data)
 
             if not name_data["surname"] or not name_data["name"]:
@@ -35,6 +36,8 @@ class ServicePersonCreate:
             person_data = DataGroupValidate.validate_person_base_data(data)
             if "sex" in data:
                 person.sex = sex(data["sex"], required=False)
+            if "personal_number" in data:
+                person.personal_number = data["personal_number"]
             name_data = DataGroupValidate.validate_name_data(data)
             if not name_data["surname"] or not name_data["name"]:
                 raise ValueError("Surname and name required!")

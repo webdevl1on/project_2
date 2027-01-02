@@ -18,7 +18,7 @@ def suggestions(db, kind, query, parent_id=None):
     if len(query) > 250:
         raise ValueError('Пошуковий запит надто довгий.')
     rows = Repo.search(db, kind, query, parent_id)
-    types = {}
+    types = {}; contexts = context_names(db, rows)
     if rows and kind in ('settlement', 'street'):
         for unit_id, details in Repo.type_details(db, [r.id for r in rows]):
             raw = (details or {}).get(kind + '_type')
@@ -27,8 +27,28 @@ def suggestions(db, kind, query, parent_id=None):
             raw = SETTLEMENT_TYPE_ALIASES.get(raw, raw) if kind == 'settlement' else raw
             types.setdefault(unit_id, set()).add(raw)
     return [{'id': r.id, 'name': r.name, 'parent_id': r.parent_id,
-             'context': context(db, r),
+             'context': contexts[r.id],
              'type': next(iter(types[r.id])) if len(types.get(r.id, ())) == 1 else None} for r in rows]
+
+
+def context_names(db, units):
+    """Full paths for a whole result list: one query per level instead of one per ancestor."""
+    known = {unit.id: unit for unit in units}
+    wanted = {unit.parent_id for unit in units} - {None}
+    for _ in range(6):
+        wanted -= known.keys()
+        if not wanted:
+            break
+        found = Repo.units(db, wanted)
+        known.update((unit.id, unit) for unit in found)
+        wanted = {unit.parent_id for unit in found} - {None}
+    result = {}
+    for unit in units:
+        names = []; seen = {unit.id}; current = known.get(unit.parent_id)
+        while current is not None and current.id not in seen and len(names) < 6:
+            seen.add(current.id); names.append(current.name); current = known.get(current.parent_id)
+        result[unit.id] = ', '.join(reversed(names))
+    return result
 
 
 def context(db, unit):

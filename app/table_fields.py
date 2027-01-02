@@ -172,6 +172,7 @@ for key, label in (("surname", "Прізвище"), ("name", "Ім'я"), ("patro
 _add("birth_date", BIRTH_DATE.label, "person", "person", "birth_date", data_type="partial_date",
      date_field=BIRTH_DATE, prefix="birth", default_visible=True)
 _add("tax_number", "РНОКПП", "person", "person")
+_add("personal_number", "Номер жетона", "person", "person")
 for key, label in (("surname_latin", "Прізвище латиницею"), ("name_latin", "Ім'я латиницею"),
                    ("patronymic_latin", "По батькові латиницею")):
     _add(key, label, "person", "name")

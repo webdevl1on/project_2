@@ -47,6 +47,8 @@
                 return;
             }
             this.restore();
+            // Exact-date controls are built on first opening; a wide table has dozens of these menus.
+            menu.parentElement.addEventListener("show.bs.dropdown", () => globalThis.ProfileDates?.enhance(menu));
             menu.querySelector("[data-date-mode]").addEventListener("change", event => { this.draft.mode = event.target.value; this.renderMode(); });
             menu.querySelectorAll("[data-date-search]").forEach(input => input.addEventListener("input", () => this.renderChoices(input.dataset.dateSearch)));
             menu.querySelector("[data-date-cancel]").addEventListener("click", () => { this.restore(); this.close(); });

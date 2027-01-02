@@ -1,19 +1,25 @@
-{% macro person_picker(people, selected=none, prefix='person') %}
-<div class="person-picker dropdown flex-grow-1" data-person-picker>
+{% macro person_options(people) %}
+{%- for item in people %}
+<button type="button" class="dropdown-item text-wrap border-top py-2" data-person-option="{{ item.id }}" data-person-search="{{ item.search }}" data-person-position="{{ item.position_id or '' }}" data-person-name="{{ item.label }}" data-person-text="{{ item.rank }} {{ item.label }} · {{ item.birth }}">
+<strong class="d-block">{{ item.label }}</strong>
+<span class="d-block small">{{ item.rank }} · {{ item.birth }}</span>
+<span class="d-block small {{ 'text-success' if not item.position_id else 'text-body-secondary' }}"><span aria-hidden="true">{{ '✓' if not item.position_id else '▣' }}</span> {{ item.status }}</span>
+{%- if item.disambiguation %}<span class="d-block small">{{ item.disambiguation }}</span>{% endif %}
+</button>
+{%- endfor %}
+{% endmacro %}
+{# One copy of the list for pages with many pickers; person_picker.js fills each on opening. #}
+{% macro shared_people(people) %}<template data-people-list>{{ person_options(people) }}</template>{% endmacro %}
+{# people=none: the list comes from shared_people. #}
+{% macro person_picker(people, selected=none, prefix='person', selected_label=none) %}
+<div class="person-picker dropdown flex-grow-1" data-person-picker {% if people is none %}data-people-shared{% endif %}>
     <input type="hidden" name="person_id" data-person-value value="{{ selected or '' }}">
-    <button type="button" class="btn btn-outline-secondary dropdown-toggle w-100 text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-person-label>Оберіть військовослужбовця</button>
+    <button type="button" class="btn btn-outline-secondary dropdown-toggle w-100 text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-person-label>{{ selected_label or 'Оберіть військовослужбовця' }}</button>
     <div class="dropdown-menu person-picker-menu p-2">
         <input type="search" class="form-control form-control-sm mb-2 person-search" placeholder="Пошук за ПІБ або датою народження..." aria-label="Пошук військовослужбовця" autocomplete="off">
         <div class="person-picker-options" role="group" aria-label="Військовослужбовці">
             <button type="button" class="dropdown-item text-wrap" data-person-option="" data-person-search="">— Звільнити посаду —</button>
-            {% for item in people %}
-            <button type="button" class="dropdown-item text-wrap border-top py-2" data-person-option="{{ item.id }}" data-person-search="{{ item.search }}" data-person-position="{{ item.position_id or '' }}" data-person-name="{{ item.label }}">
-                <strong class="d-block">{{ item.label }}</strong>
-                <span class="d-block small">{{ item.rank }} · {{ item.birth }}</span>
-                <span class="d-block small {{ 'text-success' if not item.position_id else 'text-body-secondary' }}"><span aria-hidden="true">{{ '✓' if not item.position_id else '▣' }}</span> {{ item.status }}</span>
-                {% if item.disambiguation %}<span class="d-block small">{{ item.disambiguation }}</span>{% endif %}
-            </button>
-            {% endfor %}
+            {% if people is not none %}{{ person_options(people) }}{% endif %}
         </div>
         <p class="small text-body-secondary" data-person-no-results hidden>Нікого не знайдено.</p>
     </div>

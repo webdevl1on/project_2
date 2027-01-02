@@ -15,7 +15,7 @@
                 visible.before(wrapper); wrapper.append(visible);
                 visible.style.paddingRight = '3rem'; visible.style.minHeight = '44px';
                 button = document.createElement('button');
-                button.type = 'button'; button.dataset.geoClearField = input.name;
+                button.type = 'button'; button.tabIndex = -1; button.dataset.geoClearField = input.name;
                 button.className = 'btn btn-link position-absolute top-0 end-0 text-secondary text-decoration-none';
                 button.style.width = '44px'; button.style.height = '44px';
                 button.textContent = '×';
@@ -36,15 +36,26 @@
     function invalidate(form, kind) {
         order.slice(order.indexOf(kind)).forEach(key => {
             const input = form.elements[key];
-            if (input && states.has(input)) {
-                clearTimeout(states.get(input).timer);
-                states.get(input).generation++;
-            }
-            const list = form.querySelector(`[data-geo-results="${key}"]`);
-            if (list) list.replaceChildren();
+            if (input) states.get(input)?.cancel();
             if (form.elements[key + '_id']) form.elements[key + '_id'].value = '';
         });
         form.querySelector('[data-geo-warning]').textContent = 'Компоненти змінено: довідникові посилання скинуто, введений текст збережено. Перевірте залежні поля; ручне збереження дозволено.';
+    }
+    function suggestions(form, input, kind) {
+        return GeoSuggest.attach({
+            input, kind, list: form.querySelector(`[data-geo-results="${kind}"]`),
+            // The nearest chosen level above narrows the search.
+            parent: () => order.slice(0, order.indexOf(kind)).reverse().map(key => form.elements[key + '_id']?.value).find(Boolean),
+            failed: () => { form.querySelector('[data-geo-warning]').textContent = 'Пошук недоступний; ручне введення та збереження доступні.'; },
+            pick: unit => {
+                invalidate(form, kind);
+                input.value = unit.name; form.elements[kind + '_id'].value = unit.id;
+                const typeInput = form.elements[kind + '_type'];
+                if (typeInput && unit.type && typeInput.value !== unit.type
+                    && (!typeInput.value.trim() || window.confirm(`Замінити введений тип «${typeInput.value}» на довідниковий «${unit.type}»?`))) typeInput.value = unit.type;
+                refresh(form);
+            },
+        });
     }
     root.addEventListener('input', event => {
         const input = event.target, kind = input.dataset.geoKind;
@@ -52,43 +63,8 @@
         if (!kind) return;
         const form = input.form;
         invalidate(form, kind);
-        const state = states.get(input) || {generation:0};
-        states.set(input, state);
-        const generation = ++state.generation, query = input.value;
-        if (query.trim().length < 2) return;
-        state.timer = setTimeout(async () => {
-            const params = new URLSearchParams({kind, q:query});
-            for (const key of order.slice(0, order.indexOf(kind)).reverse()) {
-                if (form.elements[key + '_id']?.value) { params.set('parent_id', form.elements[key + '_id'].value); break; }
-            }
-            try {
-                const response = await fetch('/geography/search?' + params);
-                if (!response.ok) throw new Error();
-                const results = await response.json();
-                if (state.generation !== generation || input.value !== query) return;
-                const list = form.querySelector(`[data-geo-results="${kind}"]`);
-                list.replaceChildren();
-                results.forEach(unit => {
-                    const button = document.createElement('button');
-                    button.type = 'button'; button.className = 'list-group-item list-group-item-action';
-                    button.textContent = [unit.name, unit.context].filter(Boolean).join(' — ');
-                    button.addEventListener('click', () => {
-                        invalidate(form, kind);
-                        input.value = unit.name; form.elements[kind + '_id'].value = unit.id;
-                        const typeInput = form.elements[kind + '_type'];
-                        if (typeInput && unit.type && typeInput.value !== unit.type) {
-                            if (!typeInput.value.trim() || window.confirm(`Замінити введений тип «${typeInput.value}» на довідниковий «${unit.type}»?`)) {
-                                typeInput.value = unit.type;
-                            }
-                        }
-                        list.replaceChildren(); refresh(form);
-                    });
-                    list.append(button);
-                });
-            } catch (_) {
-                if (state.generation === generation) form.querySelector('[data-geo-warning]').textContent = 'Пошук недоступний; ручне введення та збереження доступні.';
-            }
-        }, 250);
+        if (!states.has(input)) states.set(input, suggestions(form, input, kind));
+        states.get(input).changed();
     });
     root.addEventListener('click', event => {
         const clearField = event.target.closest('[data-geo-clear-field]');

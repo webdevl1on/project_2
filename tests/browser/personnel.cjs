@@ -1,4 +1,4 @@
-const {openAssignment,openStaffActions}=require('./table_helpers.cjs');
+const {openAssignment,openStaffActions,fillDate}=require('./table_helpers.cjs');
 const assert=require('node:assert/strict');
 module.exports=async({context,base})=>{
  const page=await context.newPage(), errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -16,7 +16,7 @@ module.exports=async({context,base})=>{
  console.log('PASS personnel: mirage on a vacant position preserves vacancy and has its own filter');
  await openAssignment(row(30));
  const convert=row(30).locator('details').filter({has:page.locator('summary',{hasText:'Оформити призначення'})});
- await convert.locator(':scope > summary').click();await convert.locator('[name="on"]').fill(date);await convert.locator('[name="assignment_order_number"]').fill('00125');await convert.locator('[name="assignment_order_date"]').fill('2026-01-01');
+ await convert.locator(':scope > summary').click();await fillDate(convert.locator('[name="on"]'),date);await convert.locator('[name="assignment_order_number"]').fill('00125');await fillDate(convert.locator('[name="assignment_order_date"]'),'2026-01-01');
  page.once('dialog',dialog=>dialog.accept());await submit(convert,'Перевірити та підтвердити');
  await page.goto(base+'/person_full_info/3#service-history');
  await page.locator('#service-history').waitFor({state:'visible'});await page.locator('[data-service-history-card] > summary').first().click();
@@ -27,7 +27,7 @@ module.exports=async({context,base})=>{
  console.log('PASS personnel: conversion creates one official assignment and profile order editing updates the staff table');
  await page.goto(base+'/person_full_info/3#names');
  const token=page.locator('details').filter({has:page.locator('summary',{hasText:'Особисті / облікові дані'})});await token.locator('summary').click();await token.locator('[name="personal_number"]').fill('000-А/7');await submit(token,'Зберегти особистий номер');
- await page.locator('[data-bs-target="#general"]').click();await page.getByText('Особистий номер (жетон): 000-А/7',{exact:true}).waitFor();
+ await page.locator('[data-bs-target="#general"]').click();await page.getByText('Номер жетона: 000-А/7',{exact:true}).waitFor();
  console.log('PASS personnel: one current personal number is editable without history duplication');
  await page.goto(base+'/person_full_info/3#addresses');
  const registration=page.locator('[data-geo-block="registration"]');await registration.locator('summary').click();await registration.locator('[name="country"]').fill('Україна');await registration.locator('[name="settlement"]').fill('Миколаївка Без Довідника');
@@ -39,7 +39,7 @@ module.exports=async({context,base})=>{
  await page.goto(base+'/person-positions');
  const menu=row(30);await openAssignment(menu);await menu.locator('[data-staff-tools] > summary').click();const release=menu.locator('[data-assignment-release]');await release.locator('summary').click();
  const next=new Date(date+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);const effective=next.toISOString().slice(0,10);
- await release.locator('[name="release_effective"]').fill(effective);await release.locator('[name="confirmed"]').check();await submit(release,'Звільнити з посади');
+ await fillDate(release.locator('[name="release_effective"]'),effective);await release.locator('[name="confirmed"]').check();await submit(release,'Звільнити з посади');
  await page.goto(base+'/person-positions?as_of='+effective);assert.match(await row(30).innerText(),/Вакантна/);
  await page.goto(base+'/person_full_info/3#service-history');await page.locator('[data-service-history-card] > summary').first().click();assert.match(await page.locator('#service-history').innerText(),new RegExp('Звільнено з: '+effective.split('-').reverse().join('\\.')));
  console.log('PASS personnel: Unicode server search finds manual addresses and explicit release frees the position on the correct day');

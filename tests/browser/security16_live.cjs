@@ -44,7 +44,7 @@ const {chromium}=require('playwright'),{execFileSync}=require('node:child_proces
   const frame=page.frameLocator('[data-access-reauth] iframe');
   await frame.locator('[data-reauth] input[name=password]').fill(cfg.password);
   await frame.locator('[data-reauth] button').click();
-  await frame.locator('[data-prove-form] select').selectOption('backup');
+  await frame.locator('[data-method-toggle]').click();
   await frame.locator('[data-prove-form] input[name=code]').fill(cfg.recovery_code);
   await frame.locator('[data-prove-form] button').click();
   await frame.locator('[data-finish]').click();

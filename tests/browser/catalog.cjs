@@ -1,3 +1,4 @@
+const {fillDate}=require('./table_helpers.cjs');
 const assert = require('node:assert/strict');
 module.exports = async ({context, base}) => {
     const page = await context.newPage(), errors = [];
@@ -18,7 +19,7 @@ module.exports = async ({context, base}) => {
         await page.evaluate(() => localStorage.clear()); await page.reload();
         await scenario('all configured fields have unique keyed cells, new groups are hidden by default', async () => {
             const keys = await table.locator('thead th').evaluateAll(nodes => nodes.map(node => node.dataset.columnKey));
-            assert.equal(keys.length, 82); assert.equal(new Set(keys).size, 82);
+            assert.equal(keys.length, 83); assert.equal(new Set(keys).size, 83);
             assert.equal(await table.locator('thead th:visible').count(), 13);
             assert.equal(await table.locator('tbody tr').count(), 3);
             for (const row of await table.locator('tbody tr').all()) {
@@ -65,8 +66,8 @@ module.exports = async ({context, base}) => {
             await header('passport_issued_date').locator('[data-bs-toggle=dropdown]').click();
             const menu = page.locator('[data-date-menu][data-date-column-key="passport_issued_date"]');
             await menu.locator('[data-date-mode]').selectOption('range');
-            await menu.locator('[data-date-boundary="start"]').fill('2015-01-01');
-            await menu.locator('[data-date-boundary="end"]').fill('2015-12-31');
+            await fillDate(menu.locator('[data-date-boundary="start"]'),'2015-01-01');
+            await fillDate(menu.locator('[data-date-boundary="end"]'),'2015-12-31');
             await Promise.all([page.waitForURL(url => url.searchParams.has('passport_issued_date')), menu.locator('[data-date-apply]').click()]);
             assert.deepEqual(await cells('passport_number'), ['000123']);
             await header('passport_issued_date').scrollIntoViewIfNeeded();

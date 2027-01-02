@@ -92,6 +92,7 @@ REGISTRY = FieldRegistry(
             "Дата народження",
             plain=variant("Дата з анкети", register=False),
         ),
+        field("personal_number", "Номер жетона", plain=variant("Номер", register=False)),
         field("tax_number", "РНОКПП (ІПН)", plain=variant("Номер", register=False)),
         field(
             "passport",
@@ -189,6 +190,7 @@ SAMPLES = {
     "unit": "1 рота",
     "rank_short": "[введіть скорочене звання]",
     "birth_date": "01.01.1990",
+    "personal_number": "АА-000001",
     "tax_number": "0000000001",
     "passport": "000000001",
     "issued": "Орган 0001, 01.01.2020",

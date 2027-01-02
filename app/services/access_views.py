@@ -42,7 +42,7 @@ def people(db,sort_by,direction):
         pid=person.person_id
         if not e.allowed('basic',person_id=pid):continue
         personal=e.allowed('personal',person_id=pid);documents=e.allowed('documents',person_id=pid);service=e.allowed('service',person_id=pid)
-        safe=SimpleNamespace(person_id=pid,tax_number=person.tax_number if documents else None,**{key:getattr(person,key) if personal else None for key in ('birth_day','birth_month','birth_year')})
+        safe=SimpleNamespace(person_id=pid,tax_number=person.tax_number if documents else None,personal_number=person.personal_number if personal else None,**{key:getattr(person,key) if personal else None for key in ('birth_day','birth_month','birth_year')})
         safe_rank=SimpleNamespace(rank=rank.rank,rank_order_number=rank.rank_order_number if service else None) if rank else None
         rows.append({'person':safe,'name':name,'rank':safe_rank})
     def key(row):
@@ -66,6 +66,7 @@ def profile(db,pid):
     result.update(medical_fitness=FITNESS,medical_fields=FORM_FIELDS,medical_documents=DOCUMENT_ROLES)
     if rights['personal']['read']:
         result['personal']={'sex':person.sex,'birth':format_partial_date(person.birth_day,person.birth_month,person.birth_year),'personal_number':person.personal_number}
+        result['personal_number_shared']=PersonRepository.number_is_shared(db,person)
         result.update(contacts.page(db,pid));result.update(geography.page(db,pid))
     if rights['basic']['read']:result['name_rows']=ProfileRepository.active_records(db,PersonName,pid)
     if rights['service']['read']:

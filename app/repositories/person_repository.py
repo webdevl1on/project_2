@@ -5,7 +5,7 @@ from app.models.person_military_service import PersonRank
 from app.models.reference_book import Rank, Position
 from app.models.staff import PersonAssignment
 from app.repositories.staff_repository import active
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import load_only
 from app.date_fields import BIRTH_DATE
 from app.utils.date_query import DateBinding
@@ -29,6 +29,12 @@ class PersonRepository:
         db.add(person)
         db.flush()
         return person
+
+    @staticmethod
+    def number_is_shared(db, person):
+        """A repeated dog-tag number is allowed but pointed out; whose it is stays undisclosed."""
+        return bool(person.personal_number) and db.scalar(select(Person.person_id).where(
+            Person.personal_number == person.personal_number, Person.person_id != person.person_id).limit(1)) is not None
 
     @staticmethod
     def add_name(db, person_id, name_data):
@@ -104,7 +110,7 @@ class PersonRepository:
 
     @staticmethod
     def picker_rows(db, on, *, official_only=False, person_columns=()):
-        names=history_selection(PersonName); ranks=history_selection(PersonRank)
+        names=history_selection(PersonName); ranks=rank_selection(on)
         query = (db.query(Person,PersonName,Rank,PersonAssignment,Position)
                .outerjoin(names,names.c.person_id==Person.person_id)
                .outerjoin(PersonName,PersonName.person_name_id==names.c.chosen_id)
@@ -152,3 +158,26 @@ class ProfileRepository:
         query=db.query(PersonAssignment,Position,StaffVersion).select_from(PersonAssignment).join(Position,Position.position_id==PersonAssignment.position_id).join(StaffVersion,StaffVersion.id==Position.staff_version_id).filter(PersonAssignment.person_id==person_id,PersonAssignment.annulled_at.is_(None))
         if on is not None: query=query.filter(active(PersonAssignment,'assigned_from','assigned_to',on),active(StaffVersion,'valid_from','valid_to',on),effective_position(on))
         return query.order_by(PersonAssignment.assigned_from.desc(),PersonAssignment.id.desc()).all()
+
+
+def rank_selection(on):
+    """Rank held on a date: the current one unless its order is later than the date.
+
+    Only then the latest earlier order wins. Without a dated earlier order the
+    current rank stays. Missing month or day counts as the start of the period.
+    """
+    base = history_selection(PersonRank)
+    if on is None:
+        return base
+    day = (PersonRank.rank_order_year * 10000 + func.coalesce(PersonRank.rank_order_month, 1) * 100
+           + func.coalesce(PersonRank.rank_order_day, 1))
+    limit = on.year * 10000 + on.month * 100 + on.day
+    earlier = (select(PersonRank.person_id, PersonRank.person_rank_id,
+                      func.row_number().over(partition_by=PersonRank.person_id,
+                                             order_by=(day.desc(), PersonRank.person_rank_id.desc())).label("place"))
+               .where(PersonRank.rank_order_year.is_not(None), day <= limit).subquery())
+    later = select(PersonRank.person_rank_id).where(PersonRank.rank_order_year.is_not(None), day > limit)
+    chosen = case((and_(base.c.chosen_id.in_(later), earlier.c.person_rank_id.is_not(None)), earlier.c.person_rank_id),
+                  else_=base.c.chosen_id)
+    return (select(base.c.person_id, chosen.label("chosen_id"), base.c.total, base.c.active_count)
+            .outerjoin(earlier, and_(earlier.c.person_id == base.c.person_id, earlier.c.place == 1)).subquery())

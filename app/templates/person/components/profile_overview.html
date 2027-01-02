@@ -4,9 +4,9 @@
 <div class="ui-profile-grid" data-profile-cards>
 <section data-profile-card="personal" data-card-label="Особисті дані"><div class="card h-100"><div class="card-body"><h2 class="h5">Особисті дані</h2>
 <p>{{ current_name.surname if current_name else 'Не зазначено' }} {{ current_name.name if current_name else '' }} {{ current_name.patronymic or '' if current_name else '' }}</p>
-<p>Особистий номер (жетон): {{ person.personal_number or 'Не зазначено' }}</p><a href="#names" data-profile-tab="names">Редагувати облікові дані</a>
+{% set number=person.personal_number %}{% set can_edit_number=true %}{% include 'person/components/personal_number.html' %}
 <p>Звання: {{ current_rank.rank.nominative if current_rank else 'Не зазначено' }}</p><p>Дата народження: {{ profile_birth or 'Не зазначено' }}</p><p>Стать: {{ {'male':'Чоловіча','female':'Жіноча'}.get(person.sex,'Не зазначено') }}</p>
-<a href="#names" data-profile-tab="names">Редагувати ПІБ</a> · <a href="#ranks" data-profile-tab="ranks">Редагувати звання</a>
+<a href="/persons/{{ person.person_id }}/edit">Редагувати основні дані</a> · <a href="#names" data-profile-tab="names">ПІБ та історія змін</a> · <a href="#ranks" data-profile-tab="ranks">Редагувати звання</a>
 </div></div></section>
 <section data-profile-card="service" data-card-label="Служба"><div class="card h-100"><div class="card-body"><h2 class="h5">Службова інформація</h2>
 <p>{{ profile_assignment[1].name_nominative if profile_assignment else 'Посада не зазначена' }}</p><p>Підрозділ: {{ profile_assignment[1].unit_short if profile_assignment else 'Не зазначено' }}</p>{% if profile_assignment %}<p>Призначено: {{ format_calendar_date(profile_assignment[0].assigned_from) }} · Наказ {{ profile_assignment[0].assignment_order_number or 'Не зазначено' }} · {{ format_calendar_date(profile_assignment[0].assignment_order_date) or 'Дата невідома' }}</p>{% endif %}
@@ -24,5 +24,5 @@
 
 <section data-profile-card="documents" data-card-label="Документи">{% call card('Документи','document') %}<p class="text-secondary">Реквізити, фактична наявність та електронні копії обліковуються окремо.</p><a href="#documents" data-profile-tab="documents">Відкрити документи та копії</a>{% endcall %}</section>
 <section data-profile-card="medical" data-card-label="Медична інформація">{% call card('Медична інформація','document') %}<p>Придатність: {{ medical_fitness.get(active_medical_exam.fitness, 'Не зазначено') if active_medical_exam else 'Не зазначено' }}</p>{% if active_medical_exam %}<p>Довідка: {{ active_medical_exam.number or 'Номер не зазначено' }} · {{ format_calendar_date(active_medical_exam.issued_on) }}</p>{% endif %}{% if medical_warning %}<p class="text-warning">{{ medical_warning }}</p>{% endif %}<a href="#exams" data-profile-tab="exams">ВЛК</a> · <a href="#injuries" data-profile-tab="injuries">Поранення</a>{% endcall %}</section>
-<section data-profile-card="other" data-card-label="Інші відомості">{% call card('Інші відомості','people') %}<p>Освіта, родина та особисті розпорядження.</p><a href="#family" data-profile-tab="family">Сім’я</a> · <a href="#education" data-profile-tab="education">Освіта</a> · <a href="#directives" data-profile-tab="directives">Розпорядження</a>{% endcall %}</section>
+<section data-profile-card="other" data-card-label="Інші відомості">{% call card('Інші відомості','people') %}<p>Освіта, сім’я та близькі, особисті розпорядження.</p><a href="#family" data-profile-tab="family">Сім’я та близькі</a> · <a href="#education" data-profile-tab="education">Освіта</a> · <a href="#directives" data-profile-tab="directives">Розпорядження</a>{% endcall %}</section>
 </div></div>

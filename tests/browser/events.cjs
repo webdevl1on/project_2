@@ -112,6 +112,7 @@ module.exports = async ({context, base}) => {
             assert.ok((await field('event_type_id').locator('option:checked').textContent()).includes('неактивний'));
             await field('note').fill('Уточнення архівної події');
             assert.equal((await save()).status(), 200); await form.waitFor({state:'hidden'});
+            await page.waitForLoadState('networkidle'); // The editor ignores clicks until the list is reloaded.
             const archivedSub = state.events.find(row => row.event_subtype_id === Number(subtype('VACATION_OTHER')));
             await modal.locator(`[data-event-edit="${archivedSub.event_id}"]`).click();
             assert.ok((await field('event_subtype_id').locator('option:checked').textContent()).includes('неактивний'));

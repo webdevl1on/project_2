@@ -8,3 +8,5 @@
 
 #names, #ranks { overflow-x:auto; }
 .tab-content { min-width:0; overflow-wrap:anywhere; }
+/* Address suggestions float over the form instead of pushing it down. */
+.geo-suggestions { position: absolute; z-index: 30; left: calc(var(--bs-gutter-x, 0) * .5); right: calc(var(--bs-gutter-x, 0) * .5); max-height: 260px; overflow-y: auto; box-shadow: var(--shadow-card); background: var(--color-surface); }

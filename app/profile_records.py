@@ -11,8 +11,8 @@ EDUCATION_LEVELS = {
 }
 
 KINSHIP = dict(zip(
-    ('wife','husband','mother','father','son','daughter','brother','sister','grandfather','grandmother','other'),
-    ('Дружина','Чоловік','Мати','Батько','Син','Донька','Брат','Сестра','Дідусь','Бабуся','Інший родич'),
+    ('wife','husband','mother','father','son','daughter','brother','sister','grandfather','grandmother','other','friend','close'),
+    ('Дружина','Чоловік','Мати','Батько','Син','Донька','Брат','Сестра','Дідусь','Бабуся','Інший родич','Друг / подруга','Інша близька особа'),
 ))
 
 # (key, label, control type, choices or maximum length, required)
@@ -26,7 +26,7 @@ FIELDS = {
         ('specialty', 'Спеціальність', 'text', 500, False),
     ],
     'family': [
-        ('kinship', 'Ступінь рідства', 'select', KINSHIP, True),
+        ('kinship', 'Ким є для військовослужбовця', 'select', KINSHIP, True),
         ('full_name', 'ПІБ', 'text', 500, True),
         ('birth_on', 'Дата народження', 'date', None, False),
         ('death_on', 'Дата смерті', 'date', None, False),
@@ -43,4 +43,4 @@ FIELDS = {
         ('issued_on', 'Дата', 'date', None, False),
     ],
 }
-LABELS = {'education': 'Освіта', 'family': "Сім'я", 'directives': 'Особисті розпорядження'}
+LABELS = {'education': 'Освіта', 'family': "Сім'я та близькі", 'directives': 'Особисті розпорядження'}

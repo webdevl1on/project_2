@@ -7,7 +7,7 @@ from app.models.person_identity import Passport, PersonName
 from app.models.person_military_service import PersonRank, PersonServiceHistory
 from app.models.staff import PersonAssignment as PersonPosition, StaffVersion
 from app.repositories.staff_repository import active
-from app.repositories.person_repository import history_selection
+from app.repositories.person_repository import history_selection, rank_selection
 from app.models.reference_book import Position, Rank
 from app.table_columns import PERSON_POSITIONS_FIELDS
 from app.utils.date_query import DateFilter, date_priority
@@ -41,7 +41,7 @@ class PositionTableRepository:
 
     @staticmethod
     def _base_query(db, version_id=None, on=None):
-        selections = [(model, history_selection(model)) for model in HISTORY_MODELS]
+        selections = [(model, rank_selection(on) if model is PersonRank else history_selection(model)) for model in HISTORY_MODELS]
         query = (db.query(Position, PersonPosition, Person, PersonName, PersonRank, Rank, Passport, PersonServiceHistory)
                  .join(StaffVersion, StaffVersion.id == Position.staff_version_id)
                  .filter(StaffVersion.id == version_id if version_id is not None else active(StaffVersion,"valid_from","valid_to",on))

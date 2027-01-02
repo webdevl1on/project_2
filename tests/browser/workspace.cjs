@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {openAssignment}=require('./table_helpers.cjs');
+const {openAssignment,fillDate}=require('./table_helpers.cjs');
 module.exports=async({context,base})=>{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:1700,height:1000});
@@ -52,7 +52,7 @@ module.exports=async({context,base})=>{
   });
   await scenario('one expanded assignment editor preserves drafts, cancellation and server errors',async()=>{
    await openAssignment(row(10));const date=row(10).locator('.person-assignment-form [name="on"]'),initial=await date.inputValue();
-   await date.fill('2020-02-02');await openAssignment(row(20));assert.equal(await row(10).locator('[data-assignment-editor]').isHidden(),true);
+   await fillDate(date,'2020-02-02');await openAssignment(row(20));assert.equal(await row(10).locator('[data-assignment-editor]').isHidden(),true);
    assert.equal(await row(10).locator('[data-assignment-draft]').isVisible(),true);
    await openAssignment(row(10));assert.equal(await date.inputValue(),'2020-02-02');
    page.once('dialog',d=>d.dismiss());await row(10).locator('[data-assignment-cancel]').click();assert.equal(await date.inputValue(),'2020-02-02');

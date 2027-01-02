@@ -47,7 +47,7 @@ PERSON_POSITIONS_FIELDS = {column["key"]: FIELDS[column["key"]]
                           if column["key"] in FIELDS}
 
 
-PERSONS_COLUMNS = table_configuration('persons', [('person', ['surname','name','tax_number','birth_date']),
+PERSONS_COLUMNS = table_configuration('persons', [('person', ['surname','name','tax_number','personal_number','birth_date']),
                                                 ('rank', ['rank','rank_order_number'])],
                                       overrides={key:{'default_visible':True} for key in ('tax_number','rank_order_number')})
 PERSONS_COLUMNS['groups'][0]['columns'].insert(0, {

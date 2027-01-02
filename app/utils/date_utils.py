@@ -139,6 +139,7 @@ def format_calendar_date(value):
             if len(value)==10 and value[4]=='-' and value[7]=='-':
                 exact=date.fromisoformat(value)
                 return format_partial_date(exact.day,exact.month,exact.year)
+            if len(value)>10 and value[10] in 'T ':return format_system_timestamp(datetime.fromisoformat(value))
         except ValueError:pass
     return str(value)
 

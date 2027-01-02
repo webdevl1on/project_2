@@ -2,7 +2,7 @@
 ((root,factory)=>{
  const api=factory();
  if(typeof module==='object'&&module.exports)module.exports=api;
- else{root.ProfileDates=api;const selector=document.currentScript?.dataset.dateScope,scope=selector?document.querySelector(selector):document;if(!scope)return;api.enhance(scope);new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)api.enhance(n);}).observe(scope===document?document.body:scope,{childList:true,subtree:true});}
+ else{root.ProfileDates=api;const selector=document.currentScript?.dataset.dateScope,scopes=selector?[...document.querySelectorAll(selector)]:[document];for(const scope of scopes){api.enhance(scope);new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)api.enhance(n);}).observe(scope===document?document.body:scope,{childList:true,subtree:true});}}
 })(globalThis,()=>{
  'use strict';
  function valid(day,month,year){const leap=year%4===0&&(year%100!==0||year%400===0);return year>=1&&year<=9999&&month>=1&&month<=12&&day>=1&&day<=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];}
@@ -11,6 +11,8 @@
  function display(value){if(Array.isArray(value))return value.map(display);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,display(v)]));return typeof value==='string'?format(value):value;}
  function mask(value){const digits=String(value).replace(/\D/g,'').slice(0,8);return digits.slice(0,2)+(digits.length>=2?'.':'')+digits.slice(2,4)+(digits.length>=4?'.':'')+digits.slice(4);}
  function caretForDigits(value,count,skipSeparator=true){let position=0,seen=0;while(position<value.length&&seen<count){if(/\d/.test(value[position]))seen++;position++;}if(skipSeparator&&value[position]==='.')position++;return position;}
+ /* Server UTC timestamps: ДД.ММ.РРРР ГГ:ХХ UTC, independent of the browser language. */
+ function stamp(value){const m=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(value||'');return m?`${format(m[1])} ${m[2]} UTC`:format(value);}
  let sequence=0;
  function enhance(scope){
   globalThis.TableDates?.initialiseDateInputs?.(scope);
@@ -59,5 +61,5 @@
    new MutationObserver(()=>{text.required=canonical.required;text.disabled=canonical.disabled;text.readOnly=canonical.readOnly;button.disabled=canonical.disabled||canonical.readOnly;}).observe(canonical,{attributes:true,attributeFilter:['required','disabled','readonly','min','max']});sync();
   }
  }
- return {parse,format,display,valid,mask,caretForDigits,enhance};
+ return {parse,format,stamp,display,valid,mask,caretForDigits,enhance};
 });

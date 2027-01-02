@@ -97,11 +97,11 @@
             if (color && CSS.supports('border-color', color)) card.style.borderLeft = `4px solid ${color}`;
             const period = document.createElement('p'); period.className = 'mb-1'; period.textContent = (record.mirage ? 'Міраж · ' : '') + record.period + (record.legacy_future_end ? ' — перевірте стару майбутню дату у фактичному полі; плановий строк тепер задається окремо' : '');
             const detail = document.createElement('dl'); detail.className = 'small mb-1';
-            for (const name of ['duration', 'order_date', 'planned_end', 'order_number', 'purpose', 'location', 'note', 'event_status']) {
+            for (const name of ['duration', 'planned_end', 'order_number', 'order_date', 'end_order_number', 'end_order_date', 'purpose', 'location', 'note', 'event_status']) {
                 if (record[name] === null || record[name] === '') continue;
                 const label = document.createElement('dt'), value = document.createElement('dd');
                 label.textContent = field(name).closest('label').firstChild.textContent.trim();
-                value.textContent = ['order_date','planned_end'].includes(name) ? displayDate(record[name]) : String(record[name]);
+                value.textContent = ['order_date','end_order_date','planned_end'].includes(name) ? displayDate(record[name]) : String(record[name]);
                 value.style.whiteSpace = 'pre-wrap'; detail.append(label, value);
             }
             const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn btn-sm btn-outline-primary';

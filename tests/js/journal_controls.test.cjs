@@ -15,3 +15,11 @@ const {filterValues}=require('../../app/static/js/column_filter_menu.js');
 test('shared filter menu preserves values outside current cascade and removes unchecked available values',()=>{
  assert.deepEqual(filterValues(['hidden','available'],['available','new'],['new','new']),['hidden','new']);assert.deepEqual(filterValues([],['a','b'],['a','b']),['a','b']);
 });
+const {calendarOrder}=require('../../app/static/js/journal_controls.js');
+test('journal days follow the calendar even when an older layout saved them split or swapped',()=>{
+ const days=Array.from({length:31},(_,i)=>`date:2026-12-${String(i+1).padStart(2,'0')}`),keys=['row_number','name','unit',...days];
+ const split=['row_number','unit','name',...days.slice(15),...days.slice(0,15)];
+ assert.deepEqual(calendarOrder(split,keys),['row_number','unit','name',...days]);
+ assert.deepEqual(calendarOrder(undefined,keys),keys);
+ assert.deepEqual(calendarOrder(['date:2026-11-01','gone','unit'],keys),['unit','row_number','name',...days]);
+});

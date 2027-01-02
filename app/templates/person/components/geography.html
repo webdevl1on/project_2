@@ -24,7 +24,7 @@
 <div class="col-md-6">{{ type_input(block, "settlement_type", "Тип населеного пункту", draft.settlement_type if draft else "", settlement_types, 60) }}</div>
 {% if block != 'birthplace' %}
 {% for key,label in detail_fields.items() %}
-<div class="col-md-6">
+<div class="col-md-6 position-relative">
 {% if key == "street_type" %}{{ type_input(block, key, label, draft[key] if draft else "", street_types) }}{% else %}
 <label class="form-label" for="{{ block }}-{{ key }}">{{ label }}</label>
 <input class="form-control" id="{{ block }}-{{ key }}" name="{{ key }}" maxlength="{{ 1000 if key == 'note' else 250 }}" value="{{ draft[key] or '' if draft else '' }}" {% if key == 'street' %}data-geo-kind="street" autocomplete="off"{% endif %}>

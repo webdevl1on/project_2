@@ -1,3 +1,4 @@
+const {fillDate}=require('./table_helpers.cjs');
 const assert = require('node:assert/strict');
 module.exports = async ({context,base}) => {
     const page=await context.newPage(), errors=[];
@@ -51,8 +52,8 @@ module.exports = async ({context,base}) => {
             await header('rank_order_date').locator('[data-bs-toggle="dropdown"]').click();
             const rankMenu=menu('rank_order_date');
             await rankMenu.locator('[data-date-mode]').selectOption('range');
-            await rankMenu.locator('[data-date-boundary="start"]').fill('1995-03-10');
-            await rankMenu.locator('[data-date-boundary="end"]').fill('1995-03-20');
+            await fillDate(rankMenu.locator('[data-date-boundary="start"]'),'1995-03-10');
+            await fillDate(rankMenu.locator('[data-date-boundary="end"]'),'1995-03-20');
             await Promise.all([page.waitForNavigation(),rankMenu.locator('[data-date-apply]').click()]);
             assert.equal(await table.locator('tbody tr').count(),1);
             assert.equal((await table.locator('tbody [data-column-key="rank_order_date"]').innerText()).trim(),'_.03.1995');

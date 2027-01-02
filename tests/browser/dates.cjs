@@ -1,3 +1,4 @@
+const {fillDate}=require('./table_helpers.cjs');
 const assert = require('node:assert/strict');
 module.exports = async ({context,base}) => {
     const page = await context.newPage(), errors = [];
@@ -15,8 +16,8 @@ module.exports = async ({context,base}) => {
             assert.equal(await count(),3);
             assert.deepEqual((await table.locator('tbody [data-column-key="birth_date"]').allTextContents()).map(t=>t.trim()),['15.03.1993','15._.1993','-']);
             await open(); await menu.locator('[data-date-mode]').selectOption('range');
-            await menu.locator('[data-date-boundary="start"]').fill('1993-03-10');
-            await menu.locator('[data-date-boundary="end"]').fill('1993-03-20'); await apply();
+            await fillDate(menu.locator('[data-date-boundary="start"]'),'1993-03-10');
+            await fillDate(menu.locator('[data-date-boundary="end"]'),'1993-03-20'); await apply();
             assert.equal(await count(),2); assert.equal(new URL(page.url()).searchParams.get('filter_order'),'birth_date');
         });
         await scenario('incomplete-only and cancel preserve applied data',async()=>{

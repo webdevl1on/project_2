@@ -3,7 +3,7 @@
 {% block workspace_class %}ui-content-narrow{% endblock %}
 {% block content %}
 <h1 class="h3">Попередній результат перевірки</h1>
-{% if preview.name %}<dl><dt>Версія</dt><dd>{{ preview.name }}</dd><dt>Період</dt><dd>{{ preview.start }} — {{ preview.end or 'без завершення' }}</dd>
+{% if preview.name %}<dl><dt>Версія</dt><dd>{{ preview.name }}</dd><dt>Період</dt><dd>{{ format_calendar_date(preview.start) }} — {{ format_calendar_date(preview.end) if preview.end else 'без завершення' }}</dd>
 <dt>Кількість посад</dt><dd>{{ preview.positions|length }}</dd><dt>Кількість підрозділів</dt><dd>{{ preview.units }}</dd></dl>{% endif %}
 {% for message in preview.errors %}<div class="alert alert-danger" role="alert">{{ message }}</div>{% endfor %}
 {% for message in preview.warnings %}<div class="alert alert-warning">{{ message }}</div>{% endfor %}

@@ -12,7 +12,7 @@ from app.services.service_person_checking import ServicePersonCheck
 from app.database.transactions import service_transaction
 
 FIELDS = ('event_type_id', 'event_subtype_id', 'date_start', 'date_end', 'duration',
-          'order_date', 'order_number', 'purpose', 'location', 'note', 'event_status', 'planned_end', 'completion_confirmed')
+          'order_date', 'order_number', 'end_order_date', 'end_order_number', 'purpose', 'location', 'note', 'event_status', 'planned_end', 'completion_confirmed')
 
 
 class EventConflictError(ValueError):
@@ -30,7 +30,7 @@ def day_label(value):
 
 def serialize(row, types, subtypes):
     values = {field: getattr(row, field) for field in FIELDS}
-    for field in ('date_start', 'date_end', 'order_date', 'planned_end'):
+    for field in ('date_start', 'date_end', 'order_date', 'end_order_date', 'planned_end'):
         values[field] = values[field].isoformat() if values[field] else None
     kind, subtype = types[row.event_type_id], subtypes.get(row.event_subtype_id)
     identity = {'event_id': row.event_id, 'person_id': row.person_id, **values, 'annulled_at': event_corrections.utc_text(row.annulled_at), 'annulment_reason': row.annulment_reason, 'annulled_by': row.annulled_by}
@@ -86,7 +86,7 @@ def identifier(value, field, *, optional=False):
 @actor_operation
 def save(db, person_id, data, key=None, *, actor_id=None):
     fields = {field: data.get(field) for field in FIELDS}
-    for field in ('date_start', 'date_end', 'order_date', 'planned_end'):
+    for field in ('date_start', 'date_end', 'order_date', 'end_order_date', 'planned_end'):
         raw = fields[field]
         # Native HTML dates use ISO; the legacy event validator keeps its DMY
         # contract. Convert only a complete ISO date at this UI boundary.

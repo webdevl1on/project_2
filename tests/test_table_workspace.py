@@ -7,9 +7,9 @@ def test_people_configuration_is_independent_and_reuses_catalog_labels():
     before=deepcopy(PERSON_POSITIONS_COLUMNS)
     columns=[c for g in PERSONS_COLUMNS['groups'] for c in g['columns']]
     assert PERSONS_COLUMNS['id']=='persons'
-    assert len(columns)==len({c['key'] for c in columns})==7
-    assert all(c['default_visible'] for c in columns)
-    assert [c['key'] for c in columns]==['person_id','surname','name','tax_number','birth_date','rank','rank_order_number']
+    assert len(columns)==len({c['key'] for c in columns})==8
+    assert [c['key'] for c in columns if not c['default_visible']]==['personal_number']
+    assert [c['key'] for c in columns]==['person_id','surname','name','tax_number','personal_number','birth_date','rank','rank_order_number']
     assert PERSON_POSITIONS_COLUMNS==before
 
 

@@ -11,6 +11,7 @@ from app.services.staff_import import preview_import, import_version
 from app.services.staff_tokens import sign, verify, store_preview, load_preview
 from app.templating import templates
 from app.security.accounts import personal_actor
+from app.utils.date_utils import format_calendar_date
 
 router=APIRouter()
 
@@ -33,9 +34,9 @@ def prepare_assignment(position_id:int=Form(),person_id:str=Form(""),on:str=Form
         label=next((item['label'] for item in options if item['id']==person),'Військовослужбовець')
         transfer=bool(source and source.staff_position_id!=position_id)
         noop=bool(source and snapshot['source']==snapshot['target'])
-        message=(f"{label} уже призначений на посаду № {previous.position_number}. Перепризначити на посаду № {target.position_number} із {on}?"
+        message=(f"{label} уже призначений на посаду № {previous.position_number}. Перепризначити на посаду № {target.position_number} із {format_calendar_date(domain_date(on))}?"
                  if transfer else 'Підтвердьте завершення призначення.' if person is None else 'Призначення перевірено.')
-        if transfer:message+=f" Попереднє призначення буде завершено {(domain_date(on)-timedelta(days=1)).isoformat()}."
+        if transfer:message+=f" Попереднє призначення буде завершено {format_calendar_date(domain_date(on)-timedelta(days=1))}."
         return {"token":sign(snapshot,'assignment'),"requires_confirmation":transfer or (person is None and bool(snapshot['target'])),
                 "message":message,"noop":noop}
     except ValueError as error:return failure(error)

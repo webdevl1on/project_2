@@ -35,6 +35,9 @@ def register_person(db, data):
             DataGroupValidate.validate_person_base_data(data)
         except ValueError as error:
             raise NameFormError(f"Дата народження: {error}", ["birth_day"]) from error
+        number = (data.get("personal_number") or "").strip()
+        if len(number) > 100 or any(ord(char) < 32 for char in number):
+            raise NameFormError("Номер жетона: до 100 символів.", ["personal_number"])
         try:
             rank_id = int(data.get("rank_id", ""))
         except (ValueError, TypeError) as error:

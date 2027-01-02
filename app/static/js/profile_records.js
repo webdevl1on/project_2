@@ -22,18 +22,18 @@
   function open(row=null){ProfileUI.resetForm(form);editing=row;form.dataset.key=row?.id||'';form.dataset.revision=row?.revision||'';
    for(const [key] of data.fields)form.elements.namedItem(key).value=row?.[key]??'';
    for(const input of form.querySelectorAll('[data-family-geo-id]'))input.value=row?.[input.name]??'';
-   form.querySelectorAll('[data-family-suggestions]').forEach(n=>n.replaceChildren());
    ProfileUI.openEditor(editor);message('');
   }
   function suggestions(wrap,input,key){
    const id=element('input');id.type='hidden';id.name=key+'_id';id.dataset.familyGeoId='';wrap.append(id);
-   const list=element('div',undefined,'list-group');list.dataset.familySuggestions=key;wrap.append(list);let timer,generation=0;
-   input.autocomplete='off';input.addEventListener('input',()=>{id.value='';list.replaceChildren();clearTimeout(timer);const token=++generation,query=input.value.trim();if(query.length<2)return;
-    timer=setTimeout(async()=>{try{const result=await request('/geography/search?'+new URLSearchParams({kind:key,q:query}));if(token!==generation||!input.isConnected)return;list.replaceChildren();
-     for(const item of result){const button=element('button',`${item.name}${item.context?' · '+item.context:''}`,'list-group-item list-group-item-action');button.type='button';button.addEventListener('click',()=>{generation++;input.value=item.name;id.value=item.id;list.replaceChildren();});list.append(button);}
-    }catch{if(token===generation)list.replaceChildren(element('small','Довідник недоступний; ручне введення дозволено.'));}},250);
-   });
-   form.addEventListener('profile:reset',()=>{generation++;clearTimeout(timer);list.replaceChildren();});
+   const list=element('div',undefined,'list-group');list.dataset.familySuggestions=key;wrap.append(list);wrap.classList.add('position-relative');
+   const levels=['country','region','district','community','settlement','street'];
+   const state=GeoSuggest.attach({input,list,kind:key,separator:' · ',
+    parent:()=>levels.slice(0,levels.indexOf(key)).reverse().map(name=>form.elements.namedItem(name+'_id')?.value).find(Boolean),
+    pick:item=>{input.value=item.name;id.value=item.id;},
+    failed:()=>list.replaceChildren(element('small','Довідник недоступний; ручне введення дозволено.'))});
+   input.addEventListener('input',()=>{id.value='';state.changed();});
+   form.addEventListener('profile:reset',()=>state.cancel());
   }
   function summary(row){if(kind==='education')return [data.fields[0][3][row.level_code],row.institution,[ProfileDates.format(row.started_on),ProfileDates.format(row.ended_on)].filter(Boolean).join(' — ')].filter(Boolean).join(' · ');if(kind==='family')return [data.fields[0][3][row.kinship],row.full_name,ProfileDates.format(row.birth_on)].filter(Boolean).join(' · ');if(kind==='directives')return ['Розпорядження'+(row.number?' №'+row.number:''),ProfileDates.format(row.issued_on)].filter(Boolean).join(' · ');return String(row.id);}
   function render(){fields();const list=panel.querySelector('[data-additional-list]'),expanded=new Set([...list.querySelectorAll('[open]')].map(n=>n.dataset.additionalRecord));list.replaceChildren();
@@ -43,7 +43,7 @@
     if(kind==='family')card.append(element('p',`Перевірка адреси: ${{matched:'підтверджено довідником',mismatch:'розбіжність із довідником — текст збережено',unknown:'не підтверджено довідником'}[row.validation_status]}`,'small text-secondary'));
     if(data.can_edit){const button=element('button','Редагувати','btn btn-sm btn-outline-secondary');button.type='button';button.addEventListener('click',()=>open(row));card.append(button);}list.append(card);
    }
-   panel.querySelector('[data-additional-audit]').replaceChildren(...data.audit.map(row=>element('p',`${row.occurred_at} · Користувач №${row.actor_id} · ${row.operation} · ${JSON.stringify(ProfileDates.display(row.changes))}`,'small text-break')));
+   panel.querySelector('[data-additional-audit]').replaceChildren(...data.audit.map(row=>element('p',`${ProfileDates.stamp(row.occurred_at)} · Користувач №${row.actor_id} · ${row.operation} · ${JSON.stringify(ProfileDates.display(row.changes))}`,'small text-break')));
    panel.dispatchEvent(new CustomEvent('profile:records-loaded',{bubbles:true}));
   }
   async function load(){data=await request(url);render();}

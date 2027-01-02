@@ -24,7 +24,7 @@ html[data-theme=military] .ui-sidebar-links a.active{background:#52662c;color:#f
 .ui-workspace.ui-content-narrow{max-width:1200px;margin-inline:auto}
 .ui-workspace>main,.ui-workspace>section{min-width:0}.ui-workspace .event-page-content{padding:0}
 .ui-skip-link{position:fixed;top:-100px;left:12px;z-index:1200;padding:10px;background:var(--color-surface);color:var(--color-primary);border:2px solid var(--color-focus)}.ui-skip-link:focus{top:8px}
-.ui-auth-shell .ui-workspace{max-width:740px;margin:clamp(16px,5vh,64px) auto;min-height:0}
+.ui-auth-shell .ui-workspace{max-width:740px;margin:clamp(16px,5vh,64px) auto;min-height:0}.ui-auth-shell .ui-workspace:has(>.auth-card){max-width:440px;margin-top:clamp(16px,12vh,140px)}.auth-card .auth-code{font-size:20px;letter-spacing:.12em;text-align:center}
 .ui-auth-shell .ui-workspace>main{max-width:none!important;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:clamp(20px,4vw,36px)!important}
 .ui-auth-shell .ui-page-context{display:none}
 .ui-workspace :is(.page-heading,.event-page-heading){margin:0 0 18px;gap:12px}.ui-workspace h1{font-size:clamp(21px,2vw,28px);font-weight:740;letter-spacing:-.45px;line-height:1.25}

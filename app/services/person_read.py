@@ -33,6 +33,7 @@ def full_profile(db,person_id):
     from app.services import geography,contacts
     from app.utils.date_utils import format_partial_date
     result={"person":ServicePersonCheck.get_person_or_raise(person_id,db),"ranks":PersonRepository.ranks(db)}
+    result["personal_number_shared"]=PersonRepository.number_is_shared(db,result["person"])
     warnings=[]
     for key,model in [('current_name',PersonName),('current_rank',PersonRank)]:
         rows=ProfileRepository.active_records(db,model,person_id)

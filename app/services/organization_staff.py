@@ -79,7 +79,7 @@ def replace_coverage(db,actor_id,version,unit_ids,start,end):
     conflicts=Repo.affected_assignments(db,affected,start)
     if conflicts:raise ValueError('Спочатку явно завершіть призначення до початку нової версії: '+', '.join(str(a.id) for a in conflicts)+'. Автоматичного перенесення немає.')
     for c in replaced:
-        if c.valid_from==start:c.annulled_at=datetime.now(UTC);c.annulment_reason=f'Явно заміщено версією {version.id} з {start.isoformat()}'
+        if c.valid_from==start:c.annulled_at=datetime.now(UTC);c.annulment_reason=f'Явно заміщено версією {version.id} з {start:%d.%m.%Y}'
         else:c.valid_to=start-timedelta(days=1)
     db.flush()
     for unit_id in sorted(set(unit_ids)):

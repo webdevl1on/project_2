@@ -11,7 +11,7 @@
 | Сторінки / наявні форми | Шаблони |
 | --- | --- |
 | `/persons`, `/persons/new`, `/persons/{id}/created`, `/persons/{id}/edit` | `persons`, `person_create`, `person_created`, `person_form` |
-| `/person_detail/{id}`, `/person_full_info/{id}`, персональні відмінки | `person_detail`, `person_full_info`, **`person_access`** для scoped-проєкції, `person_name_cases`; усі наявні компоненти вкладок |
+| `/person_full_info/{id}` (`/person_detail/{id}` лише перенаправляє), персональні відмінки | `person_detail`, `person_full_info`, **`person_access`** для scoped-проєкції, `person_name_cases`; усі наявні компоненти вкладок |
 | `/person-positions`, `/staff/history`, preview імпорту, помилка кадрової операції | `person_positions`, `staff_history`, `staff_import_preview`, `staff_error` |
 | `/events`, `/events/problems`, редактори подій | `event_journal`, `event_problems`, чинні `components/person_events`, `journal_header`, `event_badge` |
 | `/admin`, `/admin/staff`, словники та Excel | `admin/index`, `staff`, `dictionaries`, `dictionary_form`, `import_preview`, `error` |

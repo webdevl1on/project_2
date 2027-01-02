@@ -86,13 +86,14 @@
         renderVisibility() {
             this.selection?.clear();
             const { visible, order } = this.state.layout;
+            const shown = new Set(visible);
             this.table.querySelectorAll("tr").forEach(row => {
-                const cells = new Map(Array.from(row.children).filter(cell => cell.hasAttribute("data-column-key"))
-                    .map(cell => [cell.dataset.columnKey, cell]));
-                order.forEach(key => {
-                    const cell = cells.get(key);
-                    if (cell) { cell.hidden = !visible.includes(key); row.append(cell); }
-                });
+                const present = Array.from(row.children).filter(cell => cell.hasAttribute("data-column-key"));
+                const cells = new Map(present.map(cell => [cell.dataset.columnKey, cell]));
+                const wanted = order.map(key => cells.get(key)).filter(Boolean);
+                wanted.forEach(cell => { const hide = !shown.has(cell.dataset.columnKey); if (cell.hidden !== hide) cell.hidden = hide; });
+                // Moving thousands of cells is the slow part: touch the order only when it differs.
+                if (wanted.some((cell, index) => cell !== present[index])) row.append(...wanted);
             });
             this.table.querySelectorAll("[data-column-empty]").forEach(cell => { cell.colSpan = visible.length; });
             this.interactions?.renderWidths();
@@ -111,8 +112,10 @@
     }
 
     api.controllers = new Map();
-    document.querySelectorAll("[data-column-picker]").forEach(picker => {
-        const controller = new ColumnController(picker);
-        api.controllers.set(controller.config.id, controller);
-    });
+    try {
+        document.querySelectorAll("[data-column-picker]").forEach(picker => {
+            const controller = new ColumnController(picker);
+            api.controllers.set(controller.config.id, controller);
+        });
+    } finally { document.documentElement.classList.remove("columns-pending"); }
 })();

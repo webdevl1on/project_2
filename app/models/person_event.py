@@ -67,6 +67,10 @@ class PersonEvent(Base):
 
     order_number: Mapped[Optional[str]]= mapped_column(String)
 
+    end_order_date: Mapped[Optional[date]] = mapped_column(Date)
+
+    end_order_number: Mapped[Optional[str]]= mapped_column(String)
+
     purpose: Mapped[Optional[str]]= mapped_column(String)
 
     location: Mapped[Optional[str]]= mapped_column(Text)
@@ -75,7 +79,7 @@ class PersonEvent(Base):
 
     event_status: Mapped[Optional[str]]= mapped_column(String)
 
-    @validates("date_start", "date_end", "order_date", "planned_end")
+    @validates("date_start", "date_end", "order_date", "end_order_date", "planned_end")
     def validate_exact_dates(self, key, value):
         from app.utils.date_utils import parse_exact_date
         return parse_exact_date(value, required=key == "date_start")

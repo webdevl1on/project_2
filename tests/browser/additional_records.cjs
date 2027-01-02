@@ -18,12 +18,12 @@ module.exports=async({context,base})=>{
   console.log('PASS education: minimal record, same editor, date conflict retains draft, no duplicate, fresh/reset and reload');
   await context.request.post(base+'/_column-test/family-geography');await page.locator('#tab-family').click();
   const family=page.locator('[data-additional-panel=family]'),ff=family.locator('form'),fe=family.locator('[data-additional-editor]');
-  await family.locator('[data-additional-new]').click();await ff.locator('[name=kinship]').selectOption('daughter');await ff.locator('[name=full_name]').fill('Тестова Дитина');
+  await family.locator('[data-additional-new]').click();assert.ok((await ff.locator('[name=kinship] option').allTextContents()).includes('Друг / подруга'));await ff.locator('[name=kinship]').selectOption('daughter');await ff.locator('[name=full_name]').fill('Тестова Дитина');
   await ff.locator('[name=address_text]').fill('  Історична адреса\nБуд. 01  ');
   // Select a settlement first, then an unrelated region: independent IDs must survive.
   await ff.locator('[name=settlement]').fill('Старе місто родини');await ff.locator('[data-family-suggestions=settlement] button').first().click();
   const townId=await ff.locator('[name=settlement_id]').inputValue();assert.ok(townId);
-  await ff.locator('[name=region]').fill('Інша область сім’ї');await ff.locator('[data-family-suggestions=region] button').first().click();assert.equal(await ff.locator('[name=settlement_id]').inputValue(),townId);
+  await ff.locator('[name=region]').fill('Інша область сім’ї');await ff.locator('[data-family-suggestions=region] button').first().waitFor();await ff.locator('[name=region]').press('Tab');assert.ok(await ff.locator('[name=region_id]').inputValue());assert.equal(await ff.locator('[name=settlement_id]').inputValue(),townId);
   await ff.locator('[name=phone]').fill('+380 (00) 000-00-00');await ff.locator('[data-exact-date-for=birth_on]').fill('15.05.1995');await ff.locator('[data-exact-date-for=death_on]').fill('14.05.1995');
   await ff.getByRole('button',{name:'Зберегти',exact:true}).click();await family.locator('[data-additional-message]').filter({hasText:'Дата смерті'}).waitFor();assert.equal(await ff.locator('[name=address_text]').inputValue(),'  Історична адреса\nБуд. 01  ');
   await ff.locator('[data-exact-date-for=death_on]').fill('');await ff.getByRole('button',{name:'Зберегти',exact:true}).click();await fe.waitFor({state:'hidden'});

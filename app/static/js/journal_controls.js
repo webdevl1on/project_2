@@ -8,6 +8,11 @@
         const prefix=String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-';return {start:prefix+'01',end:prefix+days};
     }
     function shiftDay(value,delta){const date=new Date(value+'T12:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||Number.isNaN(date.valueOf())||value.startsWith('0000')||date.toISOString().slice(0,10)!==value)throw Error('Введіть повну календарну дату ДД.ММ.РРРР.');date.setUTCDate(date.getUTCDate()+delta);const result=date.toISOString().slice(0,10);if(!/^\d{4}-/.test(result)||result.startsWith('0000'))throw Error('Дата поза межами календаря.');return result;}
+    // Days always follow the calendar. Only the other columns can be rearranged.
+    function calendarOrder(order,keys){
+        const day=key=>key.startsWith('date:'),saved=Array.isArray(order)?order.filter(key=>keys.includes(key)&&!day(key)):[];
+        return [...new Set([...saved,...keys.filter(key=>!day(key))]),...keys.filter(day)];
+    }
     function initialise(model){
         const form=document.querySelector('[data-journal-filters]'),table=document.querySelector('.event-timeline');
         if(!form||!table)return;
@@ -16,14 +21,14 @@
         let width=Number(saved.nameWidth);width=Number.isFinite(width)?Math.max(100,Math.min(600,width)):172;
         const keys=[...table.querySelectorAll('thead th[data-column-key]')].map(th=>th.dataset.columnKey);
         const labels=Object.fromEntries(model.columns.map(c=>[c.key,c.label]));
-        const columns=keys.map(key=>({key,label:labels[key],system:key==='row_number',informational:key!=='row_number',draggable:key!=='row_number',resizable:false,default_visible:!Object.hasOwn(extras,key),width:key==='name'?width:key==='unit'?112:extras[key]||58,min_width:key==='name'?100:40}));
-        const modelColumns=new TableColumns.ColumnModel({id:'event-journal',groups:[{columns}]}),state={layout:modelColumns.normalise({order:saved.order,visible:keys}),widths:modelColumns.widths({name:width})};
-        const store=()=>{try{localStorage.setItem(key,JSON.stringify({nameWidth:width,order:state.layout.order,wrap:document.querySelector('[data-journal-wrap]').checked,selectionMode:document.querySelector('[data-selection-mode]').value,columns:Object.fromEntries([...document.querySelectorAll('[data-journal-column]')].map(el=>[el.dataset.journalColumn,el.checked]))}));}catch{/* Current session still works. */}};
+        const columns=keys.map(key=>({key,label:labels[key],system:key==='row_number',informational:key!=='row_number',draggable:key!=='row_number'&&!key.startsWith('date:'),resizable:false,default_visible:!Object.hasOwn(extras,key),width:key==='name'?width:key==='unit'?112:extras[key]||58,min_width:key==='name'?100:40}));
+        const modelColumns=new TableColumns.ColumnModel({id:'event-journal',groups:[{columns}]}),state={layout:modelColumns.normalise({order:calendarOrder(saved.order,keys),visible:keys}),widths:modelColumns.widths({name:width})};
+        const store=()=>{try{localStorage.setItem(key,JSON.stringify({nameWidth:width,order:state.layout.order.filter(key=>!key.startsWith('date:')),wrap:document.querySelector('[data-journal-wrap]').checked,selectionMode:document.querySelector('[data-selection-mode]').value,columns:Object.fromEntries([...document.querySelectorAll('[data-journal-column]')].map(el=>[el.dataset.journalColumn,el.checked]))}));}catch{/* Current session still works. */}};
         let interactions;
         const filterAdapter=new TableColumns.QueryFilterAdapter({keys:Object.keys(model.facets),column_keys:Object.fromEntries(model.columns.filter(c=>c.filter_key).map(c=>[c.filter_key,c.key]))});
         function layout(){
             const visible=keys.filter(key=>!Object.hasOwn(extras,key)||document.querySelector(`[data-journal-column="${key}"]`).checked);
-            state.layout={order:modelColumns.normalise(state.layout).order,visible:[]};state.layout.visible=state.layout.order.filter(key=>visible.includes(key));
+            state.layout={order:calendarOrder(modelColumns.normalise(state.layout).order,keys),visible:[]};state.layout.visible=state.layout.order.filter(key=>visible.includes(key));
             for(const row of table.rows){const cells=new Map([...row.children].filter(c=>c.dataset.columnKey).map(c=>[c.dataset.columnKey,c]));const ordered=state.layout.order.map(key=>cells.get(key)).filter(Boolean);for(const cell of ordered)cell.hidden=!visible.includes(cell.dataset.columnKey);const existing=[...row.children].filter(c=>c.dataset.columnKey);if(existing.some((cell,index)=>cell!==ordered[index]))for(const cell of ordered)row.append(cell);}
             for(const cell of table.querySelectorAll('[data-journal-empty]'))cell.colSpan=visible.length;
             state.widths.name=width;table.style.setProperty('--journal-name-width',width+'px');
@@ -61,5 +66,5 @@
         for(const button of document.querySelectorAll('[data-month-step]'))button.addEventListener('click',()=>{let y=+model.options.start.slice(0,4),m=+model.options.start.slice(5,7)+Number(button.dataset.monthStep);if(m===0){m=12;y--;}if(m===13){m=1;y++;}apply(y,m);});
         year.addEventListener('input',()=>year.setCustomValidity(''));
     }
-    return {monthRange,shiftDay,initialise};
+    return {monthRange,shiftDay,calendarOrder,initialise};
 });

@@ -20,7 +20,7 @@ from app.utils.date_utils import format_calendar_date, format_partial_date
 # Role-independent source keys mirror staff_data. The caller may request full Choice keys.
 PROFILE_CATEGORIES = {
     "basic": {"rank_short"},
-    "personal": {"birth_date", "actual", "registration", "phones"},
+    "personal": {"birth_date", "personal_number", "actual", "registration", "phones"},
     "documents": {"tax_number", "passport", "issued"},
     "service": {"mob_date", "tcc"},
 }
@@ -45,6 +45,8 @@ def _personal(db, person_id, codes, values, ambiguous):
     if "birth_date" in codes:
         row = rows[0]
         values["birth_date"] = _partial(row.birth_day, row.birth_month, row.birth_year)
+    if "personal_number" in codes:
+        values["personal_number"] = rows[0].personal_number
     # The two one-to-many joins can repeat rows. Keep distinct records, even for equal text.
     if "phones" in codes:
         phones = {r.phone_id: r.value.strip() for r in rows if r.phone_id is not None}

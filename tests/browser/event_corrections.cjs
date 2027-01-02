@@ -24,19 +24,23 @@ module.exports=async({context,base})=>{
    await Promise.all([page.waitForURL(u=>u.searchParams.get('start')==='2026-11-01'),page.locator('[data-month-step="1"]').click()]);
    assert.equal(new URL(page.url()).searchParams.get('sort'),'date:2026-10-03:2026-10-03');
   });
-  await check('shared drag moves full columns, saves the order, and leaves number fixed and sorting untouched',async()=>{
+  await check('shared drag moves information columns, never mixes them with calendar days, and leaves number fixed',async()=>{
    await page.goto(base+'/events?start=2026-10-01&end=2026-10-14');
    const table=page.locator('.event-timeline'),url=page.url();
-   const source=table.locator('th[data-column-key=position_number]'),target=table.locator('th[data-column-key="date:2026-10-02:2026-10-02"]');
+   const source=table.locator('th[data-column-key=position_number]'),target=table.locator('th[data-column-key=unit]');
+   const before=await table.locator('thead th').evaluateAll(headers=>headers.map(h=>h.dataset.columnKey)),days=before.filter(key=>key.startsWith('date:'));
+   await source.dragTo(table.locator('th[data-column-key="date:2026-10-02:2026-10-02"]'));await page.waitForTimeout(250);
+   assert.deepEqual((await table.locator('thead th').evaluateAll(headers=>headers.map(h=>h.dataset.columnKey))).slice(-days.length),days);
+   assert.equal(await table.locator('th[data-column-key="date:2026-10-02:2026-10-02"]').getAttribute('draggable'),'false');
    await source.dragTo(target);await page.waitForTimeout(250);
    const keys=await table.locator('thead th').evaluateAll(headers=>headers.map(h=>h.dataset.columnKey));
-   assert.equal(keys[0],'row_number');assert.ok(keys.indexOf('position_number')>keys.indexOf('date:2026-10-01:2026-10-01'));assert.equal(page.url(),url);
+   assert.equal(keys[0],'row_number');assert.deepEqual(keys.slice(-days.length),days);assert.notDeepEqual(keys,before);assert.equal(page.url(),url);
    for(const row of await table.locator('tbody tr').all())assert.deepEqual(await row.locator('td').evaluateAll(cells=>cells.map(c=>c.dataset.columnKey)),keys);
    assert.equal(await table.locator('th[data-column-key=row_number]').getAttribute('draggable'),'false');
    await table.locator('th[data-column-key=unit]').dragTo(table.locator('th[data-column-key=row_number]'));await page.waitForTimeout(250);
    assert.deepEqual(await table.locator('thead th').evaluateAll(headers=>headers.map(h=>h.dataset.columnKey)),keys);
    await page.reload();assert.deepEqual(await table.locator('thead th').evaluateAll(headers=>headers.map(h=>h.dataset.columnKey)),keys);
-   const download=page.waitForEvent('download');await page.locator('[data-journal-export]').click();const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');const header=csv.split('\r\n')[0].split(';');assert.equal(header[0].replace(/^[\uFEFF\"]+|\"$/g,''),'№');assert.ok(header.findIndex(value=>value.includes('№ посади'))>header.findIndex(value=>value.includes('01.10.2026')));
+   const download=page.waitForEvent('download');await page.locator('[data-journal-export]').click();const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');const header=csv.split('\r\n')[0].split(';');assert.equal(header[0].replace(/^[\uFEFF\"]+|\"$/g,''),'№');assert.ok(header.findIndex(value=>value.includes('№ посади'))<header.findIndex(value=>value.includes('01.10.2026')));
    const resize=page.locator('.event-name-resizer');await resize.focus();await page.keyboard.press('ArrowRight');const width=(await page.locator('.event-person-heading').boundingBox()).width;await page.reload();assert.ok(Math.abs((await page.locator('.event-person-heading').boundingBox()).width-width)<2);
   });
   await check('summary identifies the selected person and exact interval above unchanged day totals',async()=>{

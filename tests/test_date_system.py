@@ -202,7 +202,8 @@ def test_system_time_storage_and_form_protection(memory):
             memory.refresh(name)
             assert name.created_at == created and name.updated_at >= updated
             detail = client.get(f"/person_detail/{person.person_id}")
-            assert "UTC" in detail.text and "date_from" not in detail.text
+            assert detail.url.path == f"/person_full_info/{person.person_id}"
+            assert "Зміненко" in detail.text and "date_from" not in detail.text
             form = client.get(f"/persons/{person.person_id}/edit")
             assert 'name="created_at"' not in form.text and 'name="updated_at"' not in form.text
     finally:

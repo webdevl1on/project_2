@@ -69,18 +69,29 @@ module.exports = async ({context, base}) => {
     const oldRequest=page.waitForRequest(r=>r.url().includes('q=') && new URL(r.url()).searchParams.get('q')==='Стара');
     await field('registration','settlement').fill('Стара'); await oldRequest;
     await field('registration','settlement').fill('Нова');
-    await section('registration').getByRole('button',{name:'Нова — Тестова область'}).waitFor();
+    await section('registration').getByRole('option',{name:'Нова — Тестова область'}).waitFor();
     await page.waitForTimeout(600);
-    assert.equal(await section('registration').getByRole('button',{name:'Стара — Тестова область'}).count(),0);
-    await section('registration').getByRole('button',{name:'Нова — Тестова область'}).click();
+    assert.equal(await section('registration').getByRole('option',{name:'Стара — Тестова область'}).count(),0);
+    await section('registration').getByRole('option',{name:'Нова — Тестова область'}).click();
     assert.equal(await field('registration','settlement_id').inputValue(),'502');
     await field('registration','region').fill('Інша область');
     assert.equal(await field('registration','settlement').inputValue(),'Нова');
     assert.equal(await field('registration','settlement_id').inputValue(),'');
     console.log('PASS geography: autocomplete ignores stale responses; parent change retains dependent text');
+    // ↓ then Enter inserts without submitting; Tab takes the first match; Esc leaves the typed text.
+    let posted=0;const count=request=>{if(request.method()==='POST'&&request.url().includes('/geography/'))posted++;};page.on('request',count);
+    const options=()=>section('registration').getByRole('option');
+    await field('registration','settlement').fill('Кла');await options().first().waitFor();
+    await field('registration','settlement').press('ArrowDown');assert.equal(await options().first().getAttribute('aria-selected'),'true');
+    await field('registration','settlement').press('Enter');assert.equal(await field('registration','settlement_id').inputValue(),'502');assert.equal(await options().count(),0);assert.equal(posted,0);
+    await field('registration','settlement').fill('Таб');await options().first().waitFor();await field('registration','settlement').press('Tab');
+    assert.equal(await field('registration','settlement_id').inputValue(),'502');assert.equal(await field('registration','settlement_type').evaluate(n=>n===document.activeElement),true);
+    await field('registration','settlement').fill('Еск');await options().first().waitFor();await field('registration','settlement').press('Escape');
+    assert.equal(await options().count(),0);assert.equal(await field('registration','settlement').inputValue(),'Еск');assert.equal(await field('registration','settlement_id').inputValue(),'');page.off('request',count);
+    console.log('PASS geography: suggestions are inserted by arrows, Enter and Tab and dismissed by Esc');
     async function chooseType(accept) {
         await field('registration','settlement').fill('Типове');
-        const button=section('registration').getByRole('button',{name:'Типове — Тестова область'});
+        const button=section('registration').getByRole('option',{name:'Типове — Тестова область'});
         await button.waitFor();
         page.once('dialog',dialog=>accept?dialog.accept():dialog.dismiss());
         await button.click();
@@ -91,7 +102,7 @@ module.exports = async ({context, base}) => {
     assert.equal(await field('registration','settlement_type').inputValue(),'село');
     await field('registration','settlement_type').fill('');
     await field('registration','settlement').fill('Типове');
-    await section('registration').getByRole('button',{name:'Типове — Тестова область'}).click();
+    await section('registration').getByRole('option',{name:'Типове — Тестова область'}).click();
     assert.equal(await field('registration','settlement_type').inputValue(),'село');
     console.log('PASS geography: dictionary type respects manual text and replacement confirmation');
     const clear = (kind,name) => section(kind).locator(`[data-geo-clear-field="${name}"]`);
@@ -113,7 +124,7 @@ module.exports = async ({context, base}) => {
     assert.equal(await field('registration','house').inputValue(),'03В');
     console.log('PASS geography: individual text/type/geographic clear preserves other values and focus');
     await field('registration','settlement').fill('Типове');
-    await section('registration').getByRole('button',{name:'Типове — Тестова область'}).waitFor();
+    await section('registration').getByRole('option',{name:'Типове — Тестова область'}).waitFor();
     page.once('dialog',dialog=>dialog.dismiss());
     await section('registration').getByRole('button',{name:'Очистити форму',exact:true}).click();
     assert.equal(await field('registration','house').inputValue(),'03В');

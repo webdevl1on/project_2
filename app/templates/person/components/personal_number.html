@@ -1,0 +1,4 @@
+{# number, person_id, personal_number_shared, can_edit_number #}
+<div data-personal-number><span>Номер жетона: {{ number or 'Не зазначено' }}</span>{% if can_edit_number %}
+<details class="d-inline-block align-top ms-2"><summary class="link-primary">{{ 'Змінити' if number else 'Додати' }}</summary><form data-personnel-form method="post" action="/persons/{{ person_id }}/personal-number" class="my-2"><input type="hidden" name="csrf" value="{{ security_csrf|default('') }}"><label>Номер жетона<input class="form-control" name="personal_number" maxlength="100" value="{{ number or '' }}" autocomplete="off"></label><button class="btn btn-sm btn-primary mt-2">Зберегти</button></form></details>{% endif %}
+{% if personal_number_shared %}<p class="small text-warning mb-1" role="status">⚠ Такий самий номер жетона записано ще в однієї людини. Перевірте, чи це не помилка.</p>{% endif %}</div>

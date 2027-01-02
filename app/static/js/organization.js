@@ -71,7 +71,7 @@
    let action='—';if(!data.unit.annulled_at){const form=document.createElement('form');form.className='d-flex flex-wrap gap-1';const end=document.createElement('input');end.type='date';end.name='valid_to';end.value=row.valid_to||tree.on;end.className='form-control form-control-sm';end.required=true;end.setAttribute('aria-label','Завершення оперативного підпорядкування');const save=document.createElement('button');save.className='btn btn-sm btn-outline-secondary';save.textContent='Завершити';const error=document.createElement('p');error.className='text-danger';form.append(end,save,error);form.addEventListener('submit',async event=>{event.preventDefault();if(!form.reportValidity())return;try{save.disabled=true;await request(`/admin/organization/operational/${row.id}/close`,{revision:row.revision,valid_to:end.value});notify('Період оперативного підпорядкування завершено.');await refresh();}catch(e){error.textContent=e.message;}finally{save.disabled=false;}});action=form;}
    return [`${display(row.valid_from)} — ${display(row.valid_to)}`,label(row.parent_id),row.note,action];
   })));
-  history.append(historyTable('Журнал операцій',['Час UTC','Автор ID','Операція','Причина'],data.audit.map(row=>[row.occurred_at,row.actor_user_id,operations[row.operation]||row.operation,row.reason])));
+  history.append(historyTable('Журнал операцій',['Час UTC','Автор ID','Операція','Причина'],data.audit.map(row=>[ProfileDates.stamp(row.occurred_at),row.actor_user_id,operations[row.operation]||row.operation,row.reason])));
   window.ProfileDates?.enhance(history);
  }
  async function selectUnit(id){

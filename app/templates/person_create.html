@@ -11,6 +11,7 @@
 <legend class="h4">2. ПІБ</legend><p>Невідомі відмінки залишайте порожніми. Введені форми зберігаються лише для цієї людини.</p>
 <div class="row g-3">{{ name_case_fields(form_data, parts, cases, errors=error_fields or []) }}</div>
 <h2 class="h4 mt-4">3. Основні дані</h2><div class="row g-3"><div class="col-md-6"><label class="form-label" for="tax_number">РНОКПП</label><input class="form-control" id="tax_number" name="tax_number" inputmode="numeric" value="{{ form_data.get('tax_number') or '' }}"></div>
+<div class="col-md-6"><label class="form-label" for="personal_number">Номер жетона</label><input class="form-control" id="personal_number" name="personal_number" maxlength="100" autocomplete="off" value="{{ form_data.get('personal_number') or '' }}"></div>
 {{ date_input(birth_date_field, 'birth', form_data) }}
 <div class="col-md-6"><label class="form-label" for="rank_id">Поточне військове звання *</label><select class="form-select" id="rank_id" name="rank_id" required><option value="">Оберіть звання</option>{% for rank in ranks %}<option value="{{ rank.rank_id }}" {{ 'selected' if form_data.get('rank_id')|string == rank.rank_id|string else '' }}>{{ rank.nominative }}</option>{% endfor %}</select><p class="form-text">Номер і дата наказу залишаться невідомими.</p></div></div>
 <button class="btn btn-primary mt-4" type="submit">Зберегти людину</button></fieldset>

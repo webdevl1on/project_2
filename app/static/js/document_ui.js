@@ -73,7 +73,7 @@
    (record.id&&!record.is_current?archiveList:currentList).append(card);
   }
   archive.hidden=!panel.querySelector('[data-document-history]').checked||!archiveList.children.length;
-  const audit=panel.querySelector('[data-document-audit]');audit.replaceChildren(...journal.map(row=>el('p',`${row.occurred_at} · ${row.actor_kind==='migration'?'Міграція':`Користувач №${row.actor_id}`} · ${row.operation} · ${JSON.stringify(globalThis.ProfileDates?.display(row.changes)||row.changes)}${row.reason?' · '+row.reason:''}`,'small text-break')));
+  const audit=panel.querySelector('[data-document-audit]');audit.replaceChildren(...journal.map(row=>el('p',`${globalThis.ProfileDates?.stamp(row.occurred_at)||row.occurred_at} · ${row.actor_kind==='migration'?'Міграція':`Користувач №${row.actor_id}`} · ${row.operation} · ${JSON.stringify(globalThis.ProfileDates?.display(row.changes)||row.changes)}${row.reason?' · '+row.reason:''}`,'small text-break')));
  }
  types.addEventListener('change',async()=>{const current=records.find(r=>r.type==='tax_number'&&r.is_current&&r.id);if(types.value==='tax_number'&&current){if(await discard()){editor.hidden=true;await open(current);message('Поточний документ РНОКПП уже існує — відкрито його редагування.');}else types.value=selectedType;return;}selectedType=types.value;renderFields(initialValues(types.value));});
  panel.querySelector('[data-document-new]').addEventListener('click',()=>open());

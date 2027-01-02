@@ -53,7 +53,7 @@ def test_catalogue_covers_all_displayable_mapped_attributes():
     # FK/PK link entities, date projections duplicate the canonical components.
     # Organization FKs/source lifetime/annul metadata are managed in the explicit admin editor, not extra table columns in this stage.
     # Sex belongs to the new person form; adding a staff-table column is separate scope.
-    exclusions = {Person: {"person_id", "sex", "personal_number"}, PersonName: {"person_name_id", "person_id"},
+    exclusions = {Person: {"person_id", "sex"}, PersonName: {"person_name_id", "person_id"},
                   PersonRank: {"person_rank_id", "person_id", "rank_id", "rank_order_date"},
                   Passport: {"passport_id", "person_id", "passport_issued_date", "passport_expire_date"},
                   PersonServiceHistory: {"person_service_history_id", "person_id", "position_date", "order_date", "end_date", "end_day", "end_month", "end_year", "note", "revision"},
@@ -65,7 +65,7 @@ def test_catalogue_covers_all_displayable_mapped_attributes():
         actual = {column.name for column in inspect(model).columns} - excluded
         assert actual <= covered, (model.__name__, actual - covered)
     assert {field.key for field in FIELDS.values() if field.group == "events"} == {"event_on_date"}
-    assert len([f for f in FIELDS.values() if f.group not in ("medical","injuries","awards","tasks","dna","events")]) == 58
+    assert len([f for f in FIELDS.values() if f.group not in ("medical","injuries","awards","tasks","dna","events")]) == 59
     assert set(PERSON_POSITIONS_FIELDS) == set(FIELDS)
 
 

@@ -19,6 +19,8 @@ def personal_rows(db, person_id, codes):
         query = query.add_columns(
             Person.birth_day, Person.birth_month, Person.birth_year
         )
+    if "personal_number" in codes:
+        query = query.add_columns(Person.personal_number)
     kinds = codes & {"actual", "registration"}
     if kinds:
         a = PersonAddress

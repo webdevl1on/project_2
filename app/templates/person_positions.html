@@ -2,7 +2,7 @@
 {% from 'components/value_filter.html' import value_filter with context %}
 {% from 'components/event_badge.html' import event_badge, event_legend with context %}
 {% from 'components/assignment_operations.html' import orders,release,mirage_actions with context %}
-{% from "components/person_picker.html" import person_picker with context %}
+{% from "components/person_picker.html" import person_picker, shared_people with context %}
 {% from "components/date_filter.html" import date_filter with context %}
 {% from "components/column_visibility.html" import column_visibility with context %}
 {% set columns = table_columns.groups | map(attribute="columns") | sum(start=[]) %}
@@ -115,7 +115,7 @@
     <form id="position-filters" method="get" action="/person-positions" class="row g-2 mb-3">
         <div class="col-md-4"><label class="form-label">Версія штату<select name="version_id" class="form-select">
         {% if composite_staff %}<option value="" selected>Сукупний чинний штат за джерелами підрозділів</option>{% elif not chosen_version %}<option value="" selected>Немає поточної версії — оберіть версію</option>{% endif %}
-        {% for version in staff_versions if not version.annulled_at %}<option value="{{ version.id }}" data-valid-from="{{ version.valid_from }}" data-valid-to="{{ version.valid_to or '' }}" {% if chosen_version and version.id==chosen_version.id %}selected{% endif %}>{{ structure_names.get(version.staff_structure_id,'') }} · {{ version.name }} · {{ version.valid_from }} — {{ version.valid_to or 'відкрита' }}</option>{% endfor %}</select></label></div>
+        {% for version in staff_versions if not version.annulled_at %}<option value="{{ version.id }}" data-valid-from="{{ version.valid_from }}" data-valid-to="{{ version.valid_to or '' }}" {% if chosen_version and version.id==chosen_version.id %}selected{% endif %}>{{ structure_names.get(version.staff_structure_id,'') }} · {{ version.name }} · {{ format_calendar_date(version.valid_from) }} — {{ format_calendar_date(version.valid_to) if version.valid_to else 'відкрита' }}</option>{% endfor %}</select></label></div>
         <div class="col-md-3"><label class="form-label">Стан на дату<input type="date" name="as_of" class="form-control" value="{{ as_of }}" required></label></div>
         <input type="hidden" name="sort_by" value="{{ sort_by }}">
         <input type="hidden" name="direction" value="{{ direction }}">
@@ -164,6 +164,7 @@
     {% endif %}
     {{ column_visibility(table_columns, table_column_filters) }}
 
+    {{ shared_people(people) }}
     <div class="table-responsive table-viewport" tabindex="0" aria-label="Штатна таблиця з прокруткою">
         <div class="table-container">
             <table id="{{ table_columns.id }}" data-column-table class="table table-striped table-hover align-middle">
@@ -226,62 +227,42 @@
                     </tr>
                 </thead>
 
-                <tbody>
-                    {% for item in rows %}
-                    {% set row_number = loop.index %}
-                    <tr data-row-key="position:{{ item.position.position_id }}">
-                        {% for column in columns %}
-                        <td data-column-key="{{ column.key }}" {% if not column.default_visible %} hidden{% endif %}>
-                            {% if column.key == 'event_on_date' %}<div data-event-presence-person="{{ item.person.person_id if item.person else '' }}" data-event-presence-on="{{ as_of }}">{{ event_badge(item.event_presence, true) }}</div>
-                            {% elif column.key == "assignment" %}
-                            <div class="assignment-summary">
-                                <div class="d-flex align-items-center gap-1"><button type="button" {% if not item.can_edit_assignment|default(true) %}disabled{% endif %} class="assignment-toggle flex-grow-1" style="min-width:0" data-assignment-toggle aria-expanded="false" aria-controls="assignment-editor-{{ item.position.position_id }}" title="Офіційно: {{ people_labels.get(item.assignment.person_id,'Без ПІБ') if item.assignment else 'Вакантна' }} — редагувати призначення">Офіційно: {{ people_labels.get(item.assignment.person_id,'Без ПІБ') if item.assignment else 'Вакантна' }}</button>
-                                {% if item.assignment and item.can_events|default(true) %}<button type="button" class="btn btn-sm btn-outline-secondary py-0 flex-shrink-0" data-events-open data-person-id="{{ item.assignment.person_id }}" data-events-person-label="{{ people_labels.get(item.assignment.person_id,'Без ПІБ') }}" title="Події військовослужбовця">Події</button>{% endif %}</div>
-                                <span class="small text-warning" data-assignment-draft hidden>Чернетка</span>
-                                {% for mirage in (mirages_by_position|default({})).get(item.position.position_id,[]) %}<div class="assignment-mirage" title="{{ people_labels.get(mirage.person_id,'Без ПІБ') }} · Міраж — не офіційне призначення"><a href="/person_full_info/{{ mirage.person_id }}">{{ people_labels.get(mirage.person_id,'Без ПІБ') }}</a> · Міраж</div>{% endfor %}
-                            </div>
-                            {% if item.can_edit_assignment|default(true) %}<div class="assignment-editor" id="assignment-editor-{{ item.position.position_id }}" data-assignment-editor hidden>
-                            <div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-assignment-close>Згорнути (чернетка збережеться)</button><button type="button" class="btn btn-sm btn-outline-danger" data-assignment-cancel>Скасувати зміни</button></div>
-                            {% if item.assignment %}<p>Наказ призначення {{ item.assignment.assignment_order_number or 'Не зазначено' }} · {{ item.assignment.assignment_order_date or 'Дата невідома' }}</p><details data-staff-tools><summary>Накази та звільнення</summary>{{ orders(item.assignment) }}{{ release(item.assignment) }}</details>{% endif %}
-                            {% for mirage in (mirages_by_position|default({})).get(item.position.position_id,[]) %}<div class="text-secondary border-start ps-2 my-2">♧ Міраж: {{ people_labels.get(mirage.person_id,'Без ПІБ') }} — очікує наказу. {{ mirage.note or '' }}{{ mirage_actions(mirage) }}</div>{% endfor %}
-                            <details><summary>Додати Міраж</summary><form data-personnel-form method="post" action="/personnel/mirages"><input type="hidden" name="csrf" value="{{ security_csrf|default('') }}"><input type="hidden" name="position_id" value="{{ item.position.position_id }}"><label>Військовослужбовець<select class="form-select" name="person_id" required>{% for candidate in people %}<option value="{{ candidate.id }}">{{ candidate.rank }} {{ candidate.label }} · {{ candidate.birth }}</option>{% endfor %}</select></label><label>Примітка<input class="form-control" name="note" maxlength="1000"></label><button class="btn btn-outline-secondary">Додати попереднє закріплення</button></form></details>
-                            <form method="post" action="/person-positions/assign"
-                                class="d-flex flex-wrap gap-2 person-assignment-form"><input type="hidden" name="csrf" value="{{ security_csrf|default('') }}">
-                                <input type="hidden" name="position_id" value="{{ item.position.position_id }}">
-                                <input type="hidden" name="return_query" value="{{ active_query }}">
-                                <input type="hidden" name="token" value="">
-                                {{ person_picker(people, item.assignment.person_id if item.assignment else none, 'position-'~item.position.position_id) }}
-                                <label class="small">Дата призначення / звільнення<input type="date" name="on" class="form-control form-control-sm" value="{{ as_of }}" required></label>
-                                <details><summary>Реквізити наказів (необов’язково)</summary><label class="small">Номер наказу<input name="assignment_order_number" maxlength="100" class="form-control form-control-sm"></label>
-                                <label class="small">Дата наказу<input type="date" name="assignment_order_date" class="form-control form-control-sm"></label>
-                                <details><summary>Наказ завершення попередньої посади (при переведенні)</summary><input name="transfer_release_order_number" class="form-control" aria-label="Номер наказу завершення попередньої посади" maxlength="100"><input type="date" name="transfer_release_order_date" class="form-control" aria-label="Дата наказу завершення попередньої посади"></details>
-                                </details><p class="small text-danger mb-0" data-assignment-status role="status"></p>
-                                <button type="submit" class="btn btn-sm btn-primary align-self-start">Зберегти</button>
-                            </form>
-                            </div>
-                            {% endif %}{% else %}
-                            {% if column.key == "row_number" %}
-                            <div class="staff-row-number">
-                                <span data-column-value title="{{ row_number }}">{{ row_number }}</span>
-                                {% if item.assignment %}
-                                <a class="staff-profile-link" href="/person_full_info/{{ item.assignment.person_id }}" title="Відкрити анкету" aria-label="Відкрити анкету">
-                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><circle cx="8" cy="5" r="3"/><path d="M2 15v-2a6 6 0 0 1 12 0v2"/></svg>
-                                </a>
-                                {% endif %}
-                            </div>
-                            {% else %}
-                            <span data-column-value title="{{ item['values'][column.key] }}">{{ item['values'][column.key] }}</span>
-                            {% endif %}
-                            {% endif %}
-                        </td>
-                        {% endfor %}
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td data-column-empty colspan="{{ columns | length }}" class="text-center">Штатних посад не знайдено.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
+                <tbody>{%- for item in rows %}{%- set row_number = loop.index %}
+<tr data-row-key="position:{{ item.position.position_id }}">{%- for column in columns -%}
+<td data-column-key="{{ column.key }}" {% if not column.default_visible %} hidden{% endif %}>{%- if column.key == 'event_on_date' %}<div data-event-presence-person="{{ item.person.person_id if item.person else '' }}" data-event-presence-on="{{ as_of }}">{{ event_badge(item.event_presence, true) }}</div>{%- elif column.key == "assignment" %}
+<div class="assignment-summary">
+<div class="d-flex align-items-center gap-1"><button type="button" {% if not item.can_edit_assignment|default(true) %}disabled{% endif %} class="assignment-toggle flex-grow-1" style="min-width:0" data-assignment-toggle aria-expanded="false" aria-controls="assignment-editor-{{ item.position.position_id }}" title="Офіційно: {{ people_labels.get(item.assignment.person_id,'Без ПІБ') if item.assignment else 'Вакантна' }} — редагувати призначення">Офіційно: {{ people_labels.get(item.assignment.person_id,'Без ПІБ') if item.assignment else 'Вакантна' }}</button>{%- if item.assignment and item.can_events|default(true) %}<button type="button" class="btn btn-sm btn-outline-secondary py-0 flex-shrink-0" data-events-open data-person-id="{{ item.assignment.person_id }}" data-events-person-label="{{ people_labels.get(item.assignment.person_id,'Без ПІБ') }}" title="Події військовослужбовця">Події</button>{% endif %}</div>
+<span class="small text-warning" data-assignment-draft hidden>Чернетка</span>{%- for mirage in (mirages_by_position|default({})).get(item.position.position_id,[]) %}<div class="assignment-mirage" title="{{ people_labels.get(mirage.person_id,'Без ПІБ') }} · Міраж — не офіційне призначення"><a href="/person_full_info/{{ mirage.person_id }}">{{ people_labels.get(mirage.person_id,'Без ПІБ') }}</a> · Міраж</div>{% endfor %}
+</div>{%- if item.can_edit_assignment|default(true) %}<div class="assignment-editor" id="assignment-editor-{{ item.position.position_id }}" data-assignment-editor hidden>
+<div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-assignment-close>Згорнути (чернетка збережеться)</button><button type="button" class="btn btn-sm btn-outline-danger" data-assignment-cancel>Скасувати зміни</button></div>{%- if item.assignment %}<p>Наказ призначення {{ item.assignment.assignment_order_number or 'Не зазначено' }} · {{ format_calendar_date(item.assignment.assignment_order_date) if item.assignment.assignment_order_date else 'Дата невідома' }}</p><details data-staff-tools><summary>Накази та звільнення</summary>{{ orders(item.assignment) }}{{ release(item.assignment) }}</details>{% endif %}{%- for mirage in (mirages_by_position|default({})).get(item.position.position_id,[]) %}<div class="text-secondary border-start ps-2 my-2">♧ Міраж: {{ people_labels.get(mirage.person_id,'Без ПІБ') }} — очікує наказу. {{ mirage.note or '' }}{{ mirage_actions(mirage) }}</div>{% endfor %}
+<details><summary>Додати Міраж</summary><form data-personnel-form method="post" action="/personnel/mirages"><input type="hidden" name="csrf" value="{{ security_csrf|default('') }}"><input type="hidden" name="position_id" value="{{ item.position.position_id }}"><label>Військовослужбовець<select class="form-select" name="person_id" required data-people-select><option value="">Оберіть військовослужбовця</option></select></label><label>Примітка<input class="form-control" name="note" maxlength="1000"></label><button class="btn btn-outline-secondary">Додати попереднє закріплення</button></form></details>
+<form method="post" action="/person-positions/assign"
+class="d-flex flex-wrap gap-2 person-assignment-form"><input type="hidden" name="csrf" value="{{ security_csrf|default('') }}">
+<input type="hidden" name="position_id" value="{{ item.position.position_id }}">
+<input type="hidden" name="return_query" value="{{ active_query }}">
+<input type="hidden" name="token" value="">
+{{ person_picker(none, item.assignment.person_id if item.assignment else none, 'position-'~item.position.position_id, people_labels.get(item.assignment.person_id,'Без ПІБ') if item.assignment else '— Звільнити посаду —') }}
+<label class="small">Дата призначення / звільнення<input type="date" name="on" class="form-control form-control-sm" value="{{ as_of }}" required></label>
+<details><summary>Реквізити наказів (необов’язково)</summary><label class="small">Номер наказу<input name="assignment_order_number" maxlength="100" class="form-control form-control-sm"></label>
+<label class="small">Дата наказу<input type="date" name="assignment_order_date" class="form-control form-control-sm"></label>
+<details><summary>Наказ завершення попередньої посади (при переведенні)</summary><input name="transfer_release_order_number" class="form-control" aria-label="Номер наказу завершення попередньої посади" maxlength="100"><input type="date" name="transfer_release_order_date" class="form-control" aria-label="Дата наказу завершення попередньої посади"></details>
+</details><p class="small text-danger mb-0" data-assignment-status role="status"></p>
+<button type="submit" class="btn btn-sm btn-primary align-self-start">Зберегти</button>
+</form>
+</div>{%- endif %}{% else %}{%- if column.key == "row_number" %}
+<div class="staff-row-number">
+<span data-column-value title="{{ row_number }}">{{ row_number }}</span>{%- if item.assignment %}
+<a class="staff-profile-link" href="/person_full_info/{{ item.assignment.person_id }}" title="Відкрити анкету" aria-label="Відкрити анкету">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><circle cx="8" cy="5" r="3"/><path d="M2 15v-2a6 6 0 0 1 12 0v2"/></svg>
+</a>{%- endif %}
+</div>{%- else %}
+<span data-column-value title="{{ item['values'][column.key] }}">{{ item['values'][column.key] }}</span>{%- endif %}{%- endif %}
+</td>{%- endfor %}
+</tr>{%- else %}
+<tr>
+<td data-column-empty colspan="{{ columns | length }}" class="text-center">Штатних посад не знайдено.</td>
+</tr>{%- endfor %}
+</tbody>
             </table>
         </div>
     </div>
@@ -291,7 +272,7 @@
     {% include 'components/person_events.html' %}
 
     <script src="/static/js/event_ui.js"></script>
-    <script src="/static/js/profile_dates.js" data-date-scope="#person-events-modal"></script>
+    <script src="/static/js/profile_dates.js" data-date-scope="#person-events-modal, #position-filters"></script>
     <script src="/static/js/person_events.js"></script>
     <script src="/static/js/staff_event_presence.js"></script>
     <script src="/static/js/table_state.js"></script>

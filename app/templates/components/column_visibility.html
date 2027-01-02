@@ -30,6 +30,8 @@
 {% endmacro %}
 
 {% macro column_visibility(config, filters=none) %}
+<script>/* The saved layout is applied before the table is shown; a failed script never hides it for good. */
+document.documentElement.classList.add('columns-pending');addEventListener('load',()=>document.documentElement.classList.remove('columns-pending'));</script>
 <div class="column-visibility mb-3" data-column-picker>
     <div class="column-toolbar d-flex align-items-start gap-2 flex-wrap">
         <div class="dropdown" data-visibility-dropdown>
@@ -149,4 +151,5 @@
     <script type="application/json" data-column-config>{{ config | tojson }}</script>
     {% if filters %}<script type="application/json" data-column-filters>{{ filters | tojson }}</script>{% endif %}
 </div>
+<p class="columns-pending-note" role="status">Завантаження…</p>
 {% endmacro %}

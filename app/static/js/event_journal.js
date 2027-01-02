@@ -54,7 +54,8 @@
             if(record.planned_end)body.append(node('p','Орієнтовно до '+record.planned_end.split('-').reverse().join('.')));
             body.append(node('p',record.completion_confirmed?'Завершення підтверджене':'Завершення не підтверджене'));
             for (const value of [record.subtype_name, record.purpose, record.location, record.note, record.event_status]) if (value) body.append(node('p', value));
-            if (record.order_number || record.order_date) body.append(node('p', `Наказ: ${record.order_number || 'номер не зазначено'}${record.order_date ? ' · ' + record.order_date.split('-').reverse().join('.') : ''}`));
+            for (const [title,number,issued] of [['про початок',record.order_number,record.order_date],['про завершення',record.end_order_number,record.end_order_date]])
+                if (number || issued) body.append(node('p', `Наказ ${title}: ${number || 'номер не зазначено'}${issued ? ' · ' + issued.split('-').reverse().join('.') : ''}`));
             const edit = node('button', '✎'); edit.type = 'button'; edit.title = 'Редагувати подію'; edit.setAttribute('aria-label', 'Редагувати подію'); edit.addEventListener('click', () => PersonEvents.open(person.id, person.name, {eventId: record.event_id}));
             const actions=node('div',null,'event-card-actions');actions.append(edit);const annul=node('button','Анулювати');annul.type='button';annul.className='btn btn-sm btn-outline-danger';annul.addEventListener('click',()=>PersonEvents.open(person.id,person.name,{annulId:record.event_id}));actions.append(annul);
             item.append(body, actions); list.append(item);

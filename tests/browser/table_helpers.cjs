@@ -8,4 +8,6 @@ async function openStaffActions(page){
     const details=page.locator('.page-heading > details');
     if(!await details.evaluate(node=>node.open))await details.locator(':scope > summary').click();
 }
-module.exports={openAssignment,openStaffActions};
+/* Dates are typed as ДД.ММ.РРРР in the visible field; the canonical ISO input stays hidden beside it. */
+const fillDate=(canonical,iso)=>canonical.locator('xpath=following-sibling::input[1]').fill(iso.split('-').reverse().join('.'));
+module.exports={openAssignment,openStaffActions,fillDate};

@@ -33,7 +33,7 @@ from tests.access_helpers import legacy_user
 
 @pytest.fixture
 def profile(db):
-    person = Person(birth_year=1990, birth_month=2, tax_number="0000000001")
+    person = Person(birth_year=1990, birth_month=2, tax_number="0000000001", personal_number="АА-000001")
     office = TccOffice(
         official_name="Установа з довідника", normalized_name="тест", type="city"
     )
@@ -131,6 +131,7 @@ def test_profile_as_admin_and_render_every_source(db, profile, statements):
     expected = {
         "rank_short": "",
         "birth_date": "_.02.1990",
+        "personal_number": "АА-000001",
         "tax_number": "0000000001",
         "passport": "АА 000003",
         "issued": "Тест, 01._.2010",
@@ -291,7 +292,7 @@ def test_requested_projections_and_constant_query_count(db, profile, statements)
             for other, columns in {
                 "documents": ("tax_number", "passports"),
                 "service": ("person_service_bases", "tcc_offices"),
-                "personal": ("person_addresses", "person_contacts", "birth_year"),
+                "personal": ("person_addresses", "person_contacts", "birth_year", "personal_number"),
             }.items():
                 if category != other:
                     assert not any(col in sql for col in columns)

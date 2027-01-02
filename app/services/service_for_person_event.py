@@ -117,7 +117,9 @@ class PersonEventService:
         purpose=None,
         location=None,
         note=None,
-        event_status=None):
+        event_status=None,
+        end_order_date=None,
+        end_order_number=None):
 
         person_event = models.PersonEvent(
             event_type_id=event_type.event_type_id,
@@ -127,6 +129,8 @@ class PersonEventService:
             date_end=exact_date(date_end, "date_end"),
             order_date=exact_date(order_date, "order_date"),
             order_number=order_number.strip() if order_number else None,
+            end_order_date=exact_date(end_order_date, "end_order_date"),
+            end_order_number=end_order_number.strip() if end_order_number else None,
             purpose=purpose.strip() if purpose else None,
             location=EventValidator.validate_event_location(
                 location
@@ -152,7 +156,8 @@ class PersonEventService:
         location=None,
         note=None,
         event_status=None,
-        *, db=None, session_factory=None, planned_end=None, planned_duration=None, completion_confirmed=None
+        *, db=None, session_factory=None, planned_end=None, planned_duration=None, completion_confirmed=None,
+        end_order_date=None, end_order_number=None
     ):
         with session_scope(db, session_factory=session_factory, write=True) as db:
             person = ServicePersonCheck.get_person_or_raise(person_id,db)
@@ -170,7 +175,7 @@ class PersonEventService:
                     purpose,
                     location,
                     note,
-                    event_status)
+                    event_status, end_order_date, end_order_number)
             person_event.person_id = person.person_id
             PersonEventService.compare_date_end_and_duration(person_event)
             PersonEventService.lifecycle(person_event, planned_end, planned_duration, completion_confirmed)
@@ -211,7 +216,8 @@ class PersonEventService:
         location=None,
         note=None,
         event_status=None,
-        *, db=None, session_factory=None, planned_end=None, planned_duration=None, completion_confirmed=None, confirm_type_change=False, actor_id=None
+        *, db=None, session_factory=None, planned_end=None, planned_duration=None, completion_confirmed=None, confirm_type_change=False, actor_id=None,
+        end_order_date=None, end_order_number=None
     ):
         with session_scope(db, session_factory=session_factory, write=True) as db:
             owner = EventRepository.owner_id(db, event_id)
@@ -241,7 +247,7 @@ class PersonEventService:
                 purpose,
                 location,
                 note,
-                event_status
+                event_status, end_order_date, end_order_number
             )
             person_event_new.person_id = person_event_old.person_id
             PersonEventService.compare_date_end_and_duration(person_event_new)
@@ -258,6 +264,8 @@ class PersonEventService:
             person_event_old.date_end = person_event_new.date_end
             person_event_old.order_date = person_event_new.order_date
             person_event_old.order_number = person_event_new.order_number
+            person_event_old.end_order_date = person_event_new.end_order_date
+            person_event_old.end_order_number = person_event_new.end_order_number
             person_event_old.purpose = person_event_new.purpose
             person_event_old.location = person_event_new.location
             person_event_old.note = person_event_new.note
