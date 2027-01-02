@@ -62,7 +62,7 @@ def test_complete_personnel_and_document_crud(pg_factory,tmp_path):
         fid=document_files.attach(db,actor,pid,key,db.get(PersonDocument,key).revision,b'%PDF-1.7 test','pg.pdf','other',storage=DocumentStorage(tmp_path/'files'))
         document_files.reorder(db,actor,pid,key,[fid],db.get(PersonDocument,key).revision)
         assert profile_records.page(db,actor,pid,'education')['records'][0]['id']==education['id']
-        assert documents.list_documents(db,actor,pid)[-1]['id'] is not None
+        assert next(r for r in documents.list_documents(db,actor,pid) if r['type']=='other')['id']==key
         assert db.scalar(select(func.count()).select_from(PersonnelAudit))>0
 
 

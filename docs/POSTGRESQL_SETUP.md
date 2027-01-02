@@ -2,7 +2,7 @@
 
 Цільова СУБД — PostgreSQL **17**, синхронний psycopg 3 / SQLAlchemy. SQLite залишається лише для явних legacy-утиліт і наявних тестів. Перенесення старих персональних даних не реалізоване й автоматично не виконується.
 
-Security 1.1–1.3 забезпечують персональний вхід, MFA, CSRF і сесії 15 хв / 8 год. Security 1.4 додає scoped ACL поверх організаційної структури. Поточний head — **0015_event_end_order**, після 0014. Див. [SECURITY.md](SECURITY.md) та [ACCESS_CONTROL.md](ACCESS_CONTROL.md).
+Security 1.1–1.3 забезпечують персональний вхід, MFA, CSRF і сесії 15 хв / 8 год. Security 1.4 додає scoped ACL поверх організаційної структури. Поточний head — **0016_profile_details**, після 0015. Див. [SECURITY.md](SECURITY.md) та [ACCESS_CONTROL.md](ACCESS_CONTROL.md).
 
 `0010_organization_hierarchy` додає рівень other, нові види та основну ієрархію; [ORGANIZATION.md](ORGANIZATION.md). Старі other залишають NULL. Старі зворотні/однакові рівні відомих типів блокують upgrade з ID проблеми; виправте підпорядкування явно старим інтерфейсом до міграції. Відмова відкочує DDL і не змінює даних. Перед ручним upgrade — перевірений backup. Ревізія застосовувалася тут лише до ізольованих випадкових схем project2_ci, не dev/prod. Reset не потрібний.
 
@@ -294,7 +294,7 @@ python -c "from app.database.db import engine; from app.database.schema_check im
 
 ## Організаційна структура — 0008_organization
 
-Організаційна ревізія — **0008_organization** після 0007; поточний head — **0015_event_end_order**. Вісім нових таблиць дерева/оперативного підпорядкування/аудиту/покриття/квитанцій/перепризначення, nullable організаційні FK старих StaffStructure/Position, періоди й логічне анулювання Position та метадані анулювання StaffVersion. Старі люди, накази, призначення, User/MFA й аудит зберігаються; автоматичного зіставлення й минулих фіктивних подій немає.
+Організаційна ревізія — **0008_organization** після 0007; поточний head — **0016_profile_details**. Вісім нових таблиць дерева/оперативного підпорядкування/аудиту/покриття/квитанцій/перепризначення, nullable організаційні FK старих StaffStructure/Position, періоди й логічне анулювання Position та метадані анулювання StaffVersion. Старі люди, накази, призначення, User/MFA й аудит зберігаються; автоматичного зіставлення й минулих фіктивних подій немає.
 
 Нова ревізія замінює активний UNIQUE номера посади й EXCLUDE періоду версій на предикати `annulled_at IS NULL`; відкладений EXCLUDE OrgCoverage дає одне джерело на unit/date. Заморожені SQL `organization_tree_guards.sql` та `organization_staff_guards.sql` перевіряють дерево на всіх періодах, життя підрозділів, належність посад, чинність призначень і незмінність історії/аудиту. Schema checker вимагає нові таблиці, колонки, guards, CHECK та активні предикати.
 
@@ -336,3 +336,9 @@ python -m alembic check
 [Міграція](../migrations/versions/0015_event_end_order.py) після `0014_reports` додає до `person_events` два необов’язкові стовпці: `end_order_date` і `end_order_number`. Наявні події не змінюються, заповнення заднім числом немає.
 
 Порядок той самий: зупинити записи, зробити й перевірити повну копію попереднім релізом, виконати `python -m alembic upgrade head`, після оновлення створити нову копію. `upgrade head` застосовує і 0014, і 0015, якщо обох ще немає. Downgrade заборонено.
+
+## Нові відомості анкети — 0016_profile_details
+
+[Міграція](../migrations/versions/0016_profile_details.py) після `0015_event_end_order` створює таблиці `person_assets`, `person_vehicles`, `person_imeis`, `person_languages`, `person_additional`, `person_relatives_abroad`, `person_religion`, `person_appearance`, `person_marks`, `person_mark_photos` і додає відсутні типи документів `reserve_plus`, `vehicle_senior`, `disability`. Наявні люди й документи не змінюються.
+
+Порядок той самий: зупинити записи, зробити й перевірити повну копію попереднім релізом, виконати `python -m alembic upgrade head`, після оновлення створити нову копію. Downgrade заборонено.

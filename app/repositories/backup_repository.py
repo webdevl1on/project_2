@@ -16,7 +16,7 @@ class BackupRepository:
         if not re.fullmatch('[A-Za-z_][A-Za-z0-9_]*',schema):raise ValueError('BACKUP_SCHEMA_INVALID')
         return schema
     @staticmethod
-    def references(connection):return [dict(r) for r in connection.execute(text('SELECT storage_key,size,sha256 FROM document_files ORDER BY storage_key')).mappings()]
+    def references(connection):return [dict(r) for r in connection.execute(text('SELECT storage_key,size,sha256 FROM document_files UNION ALL SELECT storage_key,size,sha256 FROM person_mark_photos ORDER BY storage_key')).mappings()]
     @staticmethod
     def counts(connection):
         tables=connection.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname=current_schema() ORDER BY tablename"))

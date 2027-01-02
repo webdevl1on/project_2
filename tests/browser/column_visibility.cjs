@@ -32,7 +32,7 @@ async function main() {
     const adminToken = randomBytes(32).toString("base64url");
     const privateStorage = fs.mkdtempSync(path.join(os.tmpdir(),'project2-document-browser-'));
     Object.assign(process.env,{PROJECT2_ENV:'testing',DATABASE_URL:'sqlite:///'+path.join(privateStorage,'app.sqlite3')});
-    const devEnv={PROJECT2_AUTH_ENABLED:['open_access','profile_dates','document_ui','document_workflow','additional_records'].includes(process.env.COLUMN_STAGE)?'0':'1'};
+    const devEnv={PROJECT2_AUTH_ENABLED:['open_access','profile_dates','document_ui','document_workflow','additional_records','profile_details'].includes(process.env.COLUMN_STAGE)?'0':'1'};
     if(process.env.COLUMN_STAGE==='dev_auth'){
         const devDatabase=path.join(privateStorage,'dev_auth_test.sqlite3');fs.writeFileSync(devDatabase,'');
         Object.assign(devEnv,{PROJECT2_DEV_AUTH_BYPASS:'1',PROJECT2_DEV_AUTH_DATABASE:devDatabase});
@@ -87,7 +87,7 @@ async function main() {
         await signIn();
         const suites = ["ui_design", "ui_api", "presets", "layout", "filters", "history", "integration", "dates", "domain_dates", "catalog", "copy", "staff", "organization", "organization_staff", "events", "journal", "event_lifecycle", "event_corrections", "journal_snapshot", "history_forms", "assignment_history", "security", "account_management", "security_mfa", "access_control", "name_cases", "geography", "contacts", "personnel", "service_bases", "documents", "workspace", "medical", "injury_vlk", "vlk_workflow"];
         if (process.env.COLUMN_STAGE) {
-            assert.ok([...suites,'document_designer','reports','date_format','people_import','access_forms','staff_review','dev_auth','open_access','profile_dates','document_ui','document_workflow','additional_records'].includes(process.env.COLUMN_STAGE));
+            assert.ok([...suites,'document_designer','reports','date_format','people_import','access_forms','staff_review','dev_auth','open_access','profile_dates','document_ui','document_workflow','additional_records','profile_details'].includes(process.env.COLUMN_STAGE));
             await require(`./${process.env.COLUMN_STAGE}.cjs`)({ context, base, adminToken, assets });
             return;
         }

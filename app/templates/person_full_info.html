@@ -9,7 +9,7 @@
     {% include "person/components/profile_header.html" %}
     {% include "person/components/modal_windows.html" %}
     <ul class="nav nav-pills mb-3" id="personTabs" role="tablist">
-    {% for key,label in [('general','Загальна інформація'),('names','ПІБ'),('ranks','Звання'),('positions','Посада'),('service-bases','Підстави служби'),('service-history','Історія служби'),('addresses','Адреси'),('contacts','Контакти'),('exams','ВЛК'),('injuries','Поранення'),('awards','Нагородження'),('dna','ДНК'),('tasks','Проблемні питання / Завдання'),('documents','Документи'),('education','Освіта'),('family','Сім’я та близькі'),('directives','Особисті розпорядження'),('events','Події')] %}
+    {% for key,label in [('general','Загальна інформація'),('names','ПІБ'),('ranks','Звання'),('positions','Посада'),('service-bases','Підстави служби'),('service-history','Історія служби'),('addresses','Адреси'),('contacts','Контакти'),('exams','ВЛК'),('injuries','Поранення'),('awards','Нагородження'),('dna','ДНК'),('tasks','Проблемні питання / Завдання'),('documents','Документи')] + profile_tab_labels + [('events','Події')] %}
     <li class="nav-item" role="presentation"><button id="tab-{{ key }}" type="button" role="tab" aria-controls="{{ key }}" aria-selected="{{ 'true' if key == 'general' else 'false' }}" class="nav-link {{ 'active' if key == 'general' else '' }}" data-bs-toggle="pill" data-bs-target="#{{ key }}">{{ label }}</button></li>
     {% endfor %}</ul>
     <div class="tab-content">
@@ -24,7 +24,7 @@
     <div class="tab-pane fade" id="addresses" role="tabpanel" aria-labelledby="tab-addresses"><div id="person-geography" data-person-id="{{ person_id }}">{% include 'person/components/geography.html' %}</div></div>
     <div class="tab-pane fade" id="contacts" role="tabpanel" aria-labelledby="tab-contacts"><div id="person-contacts" data-url="/persons/{{ person_id }}/contacts">{% include 'person/components/contacts.html' %}</div></div>
     <div class="tab-pane fade" id="documents" role="tabpanel" aria-labelledby="tab-documents">{% include 'person/components/documents.html' %}</div>
-    {% for additional_kind in ['education','family','directives'] %}<div class="tab-pane fade" id="{{ additional_kind }}" role="tabpanel" aria-labelledby="tab-{{ additional_kind }}">{% include 'person/components/additional_records.html' %}</div>{% endfor %}
+    {% for tab_key,tab_label,tab_kinds in profile_tabs %}<div class="tab-pane fade" id="{{ tab_key }}" role="tabpanel" aria-labelledby="tab-{{ tab_key }}">{% for additional_kind in tab_kinds %}{% include 'person/components/additional_records.html' %}{% endfor %}</div>{% endfor %}
     <div class="tab-pane fade" id="events" role="tabpanel" aria-labelledby="tab-events"><button type="button" data-events-open data-person-id="{{ person_id }}" data-events-person-label="{{ current_name.surname if current_name else '' }} {{ current_name.name if current_name else '' }}" class="btn btn-primary">Події військовослужбовця</button></div>
     </div>
 

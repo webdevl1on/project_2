@@ -2,7 +2,7 @@
 (() => {
     const tabs=document.querySelector('#personTabs'); if(!tabs)return;
     let generation=0, pendingRecord=null;
-    const recordHash=/^(exams|injuries|awards|dna|tasks|documents|education|family|directives|contacts|service-bases)-(\d+)$/;
+    const recordHash=/^(exams|injuries|awards|dna|tasks|documents|education|family|directives|assets|contacts|service-bases)-(\d+)$/;
     function revealRecord(){
         if(!pendingRecord)return;
         const {key,id}=pendingRecord,scope=document.getElementById(key);

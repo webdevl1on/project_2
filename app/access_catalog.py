@@ -3,7 +3,7 @@ CATEGORIES = {
     'basic': 'Базова інформація', 'personal': 'Персональні дані',
     'service': 'Служба та призначення', 'documents': 'Документи',
     'medical': 'Медицина', 'family': 'Сім’я', 'events': 'Події',
-    'history': 'Історія змін', 'organization': 'Організаційна структура',
+    'religion': 'Релігія', 'history': 'Історія змін', 'organization': 'Організаційна структура',
 }
 SPECIAL = {'organization': {'reorder':'Порядок елементів', 'reparent':'Основне підпорядкування',
                             'bind':'Належність посади', 'import':'Імпорт штатки'},

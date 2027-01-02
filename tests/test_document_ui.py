@@ -12,7 +12,7 @@ def test_catalog_real_types_trusted_schema_and_canonical_fields(factory,prepared
     with factory() as db:
         db.add(DocumentType(code='custom-note',name='Тестовий додатковий документ',schema_key='other',is_primary=False));db.commit()
         catalog=documents.editor_catalog(db,actor,pid)
-        assert len(catalog['types'])==9
+        assert len(catalog['types'])==12
         custom=next(t for t in catalog['types'] if t['code']=='custom-note')
         assert custom['name']=='Тестовий додатковий документ' and custom['schema']['fields']
         passport=next(t for t in catalog['types'] if t['code']=='passport')
@@ -39,4 +39,4 @@ def test_catalog_api_access_and_cache_policy(client,prepared):
     assert finish_http(browser,browser.post('/auth/login',json={'username':'admin','password':'test-password-123'})).status_code==200
     result=browser.get(f'/persons/{pid}/documents/catalog')
     assert result.status_code==200 and result.headers['cache-control']=='no-store'
-    assert len(result.json()['types'])==8 and result.json()['presence']['NEVER_OBTAINED']=='Не отримували'
+    assert len(result.json()['types'])==11 and result.json()['presence']['NEVER_OBTAINED']=='Не отримували'

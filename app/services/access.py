@@ -96,6 +96,11 @@ def system_manager(db,user_id):
     return user
 
 
+def require_document_type(db,person_id,code,action='edit',actor_id=None):
+    from app.document_schemas import MEDICAL_TYPES
+    if code in MEDICAL_TYPES:require(db,'medical',action,person_id=person_id,actor_id=actor_id)
+
+
 def require_document(db,person_id,key,action='read',actor_id=None):
     e=require(db,'documents',action,person_id=person_id,actor_id=actor_id)
     if key in Repo.medical_document_ids(db,person_id) and not e.allowed('medical',action,person_id=person_id):

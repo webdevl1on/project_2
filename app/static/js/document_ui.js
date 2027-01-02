@@ -27,7 +27,10 @@
    if(field.kind==='partial_date'){partial(target,field,values,field.key);continue;}
    if(field.kind==='date'){const parts=['year','month','day'].map(p=>values[field.key+'_'+p]);exact(target,field.key+'_date',field.label,parts.every(v=>v!==null&&v!==undefined)?`${String(parts[0]).padStart(4,'0')}-${String(parts[1]).padStart(2,'0')}-${String(parts[2]).padStart(2,'0')}`:'');continue;}
    const wrap=el('label',undefined,'col-md-6'),input=el(field.kind==='select'?'select':'input',undefined,field.kind==='select'?'form-select':'form-control');wrap.append(el('span',field.label));input.name=field.key;if(field.choices)options(input,field.choices,field.key!=='expiry_mode');else{input.type='text';if(field.max_length)input.maxLength=field.max_length;}
-   input.value=field.key==='note'?values.extra?.note||'':values[field.key]??(field.key==='expiry_mode'?'unknown':'');if(field.kind==='readonly'&&selected.schema_key!=='tax_number')input.readOnly=true;wrap.append(input);target.append(wrap);
+   input.value=field.key==='note'?values.extra?.note||'':values[field.key]??(field.key==='expiry_mode'?'unknown':'');
+   // A kind typed before the list existed stays selectable instead of being lost on save.
+   if(field.kind==='select'&&values[field.key]&&input.value!==values[field.key]){input.append(new Option(values[field.key],values[field.key]));input.value=values[field.key];}
+   if(field.kind==='readonly'&&selected.schema_key!=='tax_number')input.readOnly=true;wrap.append(input);target.append(wrap);
   }
   const categories=panel.querySelector('[data-document-categories]');categories.hidden=!selected.schema.categories;
   if(selected.schema.categories)for(const value of values.categories||[])categoryRow(value);

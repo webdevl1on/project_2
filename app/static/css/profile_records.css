@@ -2,3 +2,9 @@
 :is(.profile-record-summary,.profile-record-card>summary,[data-contact-card]>summary,[data-service-basis]>summary,[data-service-history-card]>summary)::-webkit-details-marker {display:none;}
 :is(.profile-record-summary,.profile-record-card>summary,[data-contact-card]>summary,[data-service-basis]>summary,[data-service-history-card]>summary)::after {content:'▸';margin-left:auto;flex:none;transition:transform .15s;}
 details[open]>summary::after {transform:rotate(90deg);}
+
+.profile-multiline {white-space:pre-line;}
+.mark-photos {display:flex;flex-wrap:wrap;gap:12px;margin:.5rem 0;}
+.mark-photo {width:160px;margin:0;}
+.mark-photo img {display:block;width:160px;height:160px;object-fit:cover;border-radius:var(--radius-control);margin-bottom:6px;}
+.mark-photo.is-removed img {opacity:.45;}

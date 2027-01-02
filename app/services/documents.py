@@ -7,7 +7,7 @@ import hashlib
 import json
 from sqlalchemy.exc import SQLAlchemyError
 from app.database.transactions import service_transaction
-from app.document_schemas import SCHEMAS, STATUSES, PRESENCE, DRIVING_CATEGORIES, DATE_POLICIES
+from app.document_schemas import SCHEMAS, STATUSES, PRESENCE, DRIVING_CATEGORIES, DATE_POLICIES, MEDICAL_TYPES, SUBTYPE_CHOICES, editor_schema
 from app.models import DocumentType, PersonDocumentState, PersonDocument, DocumentDetails, DrivingCategory, DocumentAudit, Passport
 from app.repositories.document_repository import DocumentRepository as Repo
 from app.services import access
@@ -87,11 +87,19 @@ def contents(db, record, kind):
     return result
 
 
-def _validated(data, code):
+def _validated(data, code, previous=None):
     allowed = {'series','number','issued_by','subtype','expiry_mode','extra','categories'} | {p+'_'+c for p in ('issued','expire') for c in ('day','month','year')}
     if set(data)-allowed: raise ValueError('Невідомі поля реквізитів: '+', '.join(sorted(set(data)-allowed)))
     values = {field:_text(data.get(field),100 if field in ('series','number','subtype') else 500) for field in ('series','number','issued_by','subtype')}
     values.update(_parts(data,'issued',code=='passport')); values.update(_parts(data,'expire',code=='passport'))
+    choices=SUBTYPE_CHOICES.get(code)
+    # Text entered before the list existed stays valid until somebody changes it.
+    if choices and values['subtype'] is not None and values['subtype'] not in choices and values['subtype']!=previous:
+        raise ValueError('Вид або група документа: виберіть значення зі списку.')
+    if code in ('reserve_plus','vehicle_senior','disability'):
+        shown={field['key'] for field in editor_schema(code)['fields']}
+        given={key for key in ('series','number','issued_by','subtype') if values[key]}|{p for p in ('issued','expire') if any(values[p+'_'+c] is not None for c in ('day','month','year'))}
+        if given-shown:raise ValueError('Цей документ не має зазначених реквізитів.')
     mode = data.get('expiry_mode','date' if any(values['expire_'+p] for p in ('day','month','year')) else 'unknown')
     if mode not in ('unknown','date','unlimited'): raise ValueError('Невідомий режим строку дії.')
     if mode != 'date' and any(values['expire_'+p] is not None for p in ('day','month','year')): raise ValueError('Вказані компоненти закінчення потребують режиму date.')
@@ -110,7 +118,8 @@ def _write_contents(db, record, kind, data):
     if kind.code=='tax_number':
         if data: raise ValueError('Поточний РНОКПП редагується через Person; копіювання номера заборонено.')
         return
-    values=_validated(data,kind.code)
+    detail=Repo.details(db,record.id) if kind.code!='passport' else None
+    values=_validated(data,kind.code,detail.subtype if detail else None)
     if kind.code=='passport':
         from app.validators.person_validator import PersonValidator as V
         subtype=values['subtype']
@@ -129,7 +138,7 @@ def _write_contents(db, record, kind, data):
             for part in ('day','month','year'): setattr(p,target+'_'+part,values[source+'_'+part])
         db.flush();record.passport_id=p.passport_id
         return
-    detail=Repo.details(db,record.id) or Repo.add(db,DocumentDetails(document_id=record.id))
+    detail=detail or Repo.add(db,DocumentDetails(document_id=record.id))
     for field,value in values.items(): setattr(detail,field,value)
     categories=data.get('categories',[])
     if not isinstance(categories,list) or len(categories)>20 or (kind.code!='driving_license' and categories): raise ValueError('Категорії дозволено лише для посвідчення водія (до 20).')
@@ -162,6 +171,7 @@ def save(db, actor_id, person_id, code, data, *, key=None, revision=None, replac
     try:
         with document_transaction(db):
             access.require(db,'documents','edit',person_id=person_id,actor_id=actor_id)
+            access.require_document_type(db,person_id,code,actor_id=actor_id)
             if Repo.person(db,person_id) is None: raise ValueError('Особу не знайдено.')
             kind=_type(db,code)
             if key is not None:
@@ -202,6 +212,7 @@ def set_presence(db, actor_id, person_id, code, presence, *, revision=None):
     if presence not in PRESENCE: raise ValueError('Невідомий стан фізичної наявності.')
     with document_transaction(db):
         access.require(db,'documents','edit',person_id=person_id,actor_id=actor_id)
+        access.require_document_type(db,person_id,code,actor_id=actor_id)
         if Repo.person(db,person_id) is None: raise ValueError('Особу не знайдено.')
         kind=_type(db,code)
         if kind.is_primary and presence=='NEVER_OBTAINED': raise ValueError('Основний документ не можна позначити як неотриманий.')
@@ -277,9 +288,10 @@ def expiry(values, *, on=None, days=None):
 def list_documents(db,actor_id,person_id,**filters):
     access.require(db,'documents','read',person_id=person_id,actor_id=actor_id)
     if Repo.person(db,person_id) is None: raise ValueError('Особу не знайдено.')
-    e=access.Access(db,actor_id);hidden=access.Repo.medical_document_ids(db,person_id) if not e.allowed('medical',person_id=person_id) else set()
+    e=access.Access(db,actor_id);medical=e.allowed('medical',person_id=person_id);hidden=access.Repo.medical_document_ids(db,person_id) if not medical else set()
     rows=[r for r in Repo.records(db,person_id) if r.id not in hidden]; result=[]
     for kind in Repo.types(db):
+        if kind.code in MEDICAL_TYPES and not medical:continue
         state=Repo.state(db,person_id,kind.id);presence=state.presence if state else 'UNKNOWN'
         selected=[r for r in rows if r.document_type_id==kind.id]
         for record in selected or [None]:
@@ -307,10 +319,12 @@ def audit_entries(db,actor_id,person_id):
     access.require(db,'history',person_id=person_id,actor_id=actor_id)
     access.require(db,'documents','read',person_id=person_id,actor_id=actor_id)
     if Repo.person(db,person_id) is None:raise ValueError('Особу не знайдено.')
-    hidden=access.Repo.medical_document_ids(db,person_id) if not access.Access(db,actor_id).allowed('medical',person_id=person_id) else set()
+    medical=access.Access(db,actor_id).allowed('medical',person_id=person_id)
+    hidden=access.Repo.medical_document_ids(db,person_id) if not medical else set()
+    types=set() if medical else {t.id for t in Repo.types(db) if t.code in MEDICAL_TYPES}
     return [{'id':r.id,'actor_id':r.actor_id,'actor_kind':r.actor_kind,
         'occurred_at':r.occurred_at.isoformat()+'Z','document_id':r.document_id,'file_id':r.file_id,
-        'operation':r.operation,'changes':r.changes,'reason':r.reason} for r in Repo.audits(db,person_id) if r.document_id not in hidden]
+        'operation':r.operation,'changes':r.changes,'reason':r.reason} for r in Repo.audits(db,person_id) if r.document_id not in hidden and r.document_type_id not in types]
 
 
 @actor_operation
@@ -318,9 +332,9 @@ def editor_catalog(db,actor_id,person_id):
     """Real type rows plus trusted schemas; no user-provided executable metadata."""
     access.require(db,'documents','read',person_id=person_id,actor_id=actor_id)
     if Repo.person(db,person_id) is None:raise ValueError('Особу не знайдено.')
-    from app.document_schemas import editor_schema,PRESENCE_LABELS,STATUS_LABELS,EXPIRY_LABELS,FILE_SIDE_LABELS
+    from app.document_schemas import PRESENCE_LABELS,STATUS_LABELS,EXPIRY_LABELS,FILE_SIDE_LABELS
     e=access.Access(db,actor_id)
-    return {'can_edit':e.allowed('documents','edit',person_id=person_id),'can_override':e.allowed('documents','edit',person_id=person_id) and e.allowed('documents','override',person_id=person_id),'can_history':e.allowed('history',person_id=person_id),'types':[{'code':kind.code,'name':kind.name,'schema_key':kind.schema_key,'is_primary':kind.is_primary,'is_active':kind.is_active,'schema':editor_schema(kind.schema_key)} for kind in Repo.types(db)],
+    return {'can_edit':e.allowed('documents','edit',person_id=person_id),'can_override':e.allowed('documents','edit',person_id=person_id) and e.allowed('documents','override',person_id=person_id),'can_history':e.allowed('history',person_id=person_id),'types':[{'code':kind.code,'name':kind.name,'schema_key':kind.schema_key,'is_primary':kind.is_primary,'is_active':kind.is_active,'schema':editor_schema(kind.schema_key)} for kind in Repo.types(db) if kind.code not in MEDICAL_TYPES or e.allowed('medical',person_id=person_id)],
             'presence':PRESENCE_LABELS,'statuses':STATUS_LABELS,'expiry':EXPIRY_LABELS,'sides':FILE_SIDE_LABELS,'driving_categories':sorted(DRIVING_CATEGORIES)}
 
 

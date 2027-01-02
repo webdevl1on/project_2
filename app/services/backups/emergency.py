@@ -13,6 +13,7 @@ from app.database.postgresql import REVISION,require_postgresql_schema
 from app.repositories.backup_repository import BackupRepository as Repo
 from app.services import access,audit
 from app.models import User
+from app.profile_records import MARK_KINDS
 from app.utils.date_utils import format_partial_date,format_calendar_date,format_system_timestamp
 from .crypto import private_dir,private_file,sha,canonical,METADATA_LIMIT
 from .safe_files import SafeTree,safe_name,no_links,parts
@@ -229,6 +230,11 @@ def file_archive(backup,data,payload):
         # storage keys are only used privately to locate the immutable source.
         storage=row['storage_key']
         add('document_file:'+str(row['id']),row['person_id'],kind,title,payload/'documents'/storage,row['sha256'],ext)
+    marks={r['id']:r['kind'] for r in data.rows('person_marks')}
+    for row in data.rows('person_mark_photos'):
+        kind=marks[row['mark_id']]
+        add('mark_photo:'+str(row['id']),row['person_id'],'mark:'+kind,'Прикмета '+MARK_KINDS[kind].split(' / ')[0].lower(),
+            payload/'documents'/row['storage_key'],row['sha256'],'.png' if row['content_type']=='image/png' else '.jpg')
     photo_entries=[]
     if backup.config.photo_index:
         source_index=payload/'photo-index.json';no_links(source_index)
