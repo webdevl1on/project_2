@@ -1,6 +1,6 @@
 """Extend the existing maintenance boundary to PostgreSQL application writes."""
 import re
-from sqlalchemy import event,text
+from sqlalchemy import Select,event,text
 from sqlalchemy.orm import Session
 
 class MaintenanceUnavailable(RuntimeError):pass
@@ -19,4 +19,5 @@ def before_flush(db,*_):
 
 @event.listens_for(Session,'do_orm_execute')
 def before_bulk(state):
+    if isinstance(state.statement,Select):return  # Rendering every plain SELECT to text is slow and pointless.
     if state.is_insert or state.is_update or state.is_delete or re.match(r'^\s*(INSERT|UPDATE|DELETE|MERGE)\b',str(state.statement),re.I):protect_write(state.session)

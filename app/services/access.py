@@ -84,7 +84,9 @@ class Access:
 
 
 def require(db,category,action='read',*,person_id=None,position_id=None,unit_id=None,actor_id=None):
-    evaluator=Access(db,actor_id)
+    # One bulk admin operation keeps its evaluator: admin rights do not depend on the topology it loads.
+    shared=db.info.get('access_write_evaluator') if db.info.get('joined_writes') else None
+    evaluator=shared if shared and shared.user.role=='admin' and shared.user.id==(actor_id or db.info.get('access_actor')) else Access(db,actor_id)
     if not evaluator.allowed(category,action,person_id=person_id,position_id=position_id,unit_id=unit_id):
         raise PermissionError('Недостатньо прав доступу до цієї категорії та області.')
     return evaluator

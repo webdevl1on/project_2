@@ -12,6 +12,8 @@ def service_transaction(db, *, commit=True, immediate=False):
     after validation or flush failures. Never commit unrelated pending writes.
     Staff writes keep their stronger BEGIN IMMEDIATE boundary in write_unit.
     """
+    if db.info.get("joined_writes"):
+        commit = immediate = False
     if commit and (db.new or db.dirty or db.deleted):
         raise ValueError("Спочатку завершіть поточні незбережені зміни.")
     if immediate and not commit:
@@ -39,6 +41,20 @@ def service_transaction(db, *, commit=True, immediate=False):
         raise
     finally:
         db.info['project2_write']=locals().get('previous',False)
+
+
+@contextmanager
+def joined_writes(db):
+    """Services called here join the caller's service_transaction instead of owning one.
+
+    Use only inside an owning transaction: any failure must undo the whole unit.
+    """
+    previous = db.info.get("joined_writes", False)
+    db.info["joined_writes"] = True
+    try:
+        yield db
+    finally:
+        db.info["joined_writes"] = previous
 
 
 @contextmanager

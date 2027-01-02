@@ -63,3 +63,5 @@ html[data-theme=dark] :is(.badge.bg-primary,.text-bg-primary){color:#152232!impo
 .ui-api-docs .swagger-ui .opblock-delete .opblock-summary-method{background:var(--color-danger-bg);color:var(--color-danger)}
 .ui-api-docs .swagger-ui :is(.opblock-put,.opblock-patch) .opblock-summary-method{background:var(--color-warning-bg);color:var(--color-warning)}
 .ui-api-docs .swagger-ui :is(.prop-type,.parameter__type,.parameter__in){color:var(--color-info)}
+
+.import-words{max-height:60vh;overflow:auto}.import-words input{min-width:130px}

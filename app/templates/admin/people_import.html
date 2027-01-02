@@ -1,32 +1,58 @@
 {% extends 'layouts/base.html' %}
 {% block title %}Імпорт людей{% endblock %}
-{% block workspace_class %}ui-content-narrow{% endblock %}
 {% block content %}
 <h1>Імпорт людей з Excel</h1>
 {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
-{% if added is not none and added is defined %}<p class="alert alert-success" role="status">Додано людей: {{ added }}. Пропущено: {{ skipped }}. <a href="/persons">Відкрити список людей</a></p>{% endif %}
+{% if saved is defined %}<p class="alert alert-success" role="status">Додано слів до довідника: {{ saved }}.</p>{% endif %}
+{% if added is defined and added is not none %}<p class="alert alert-success" role="status">Додано людей: {{ added }}. Доповнено: {{ filled }}. Без змін: {{ skipped }}. <a href="/persons">Відкрити список людей</a></p>{% endif %}
 {% if prepared is defined %}
-<dl class="row" data-import-counts>{% for key,label in [('new','Буде додано'),('possible','Можливо, вже є'),('exists','Уже є (пропустимо)'),('errors','З помилками')] %}<dt class="col-6">{{ label }}</dt><dd class="col-6" data-count="{{ key }}">{{ prepared.counts[key] }}</dd>{% endfor %}</dl>
+<dl class="row" data-import-counts>{% for key,label in [('new','Буде додано'),('fill','Буде доповнено'),('possible','Можливо, вже є'),('exists','Уже є, без змін'),('errors','З помилками')] %}<dt class="col-6 col-md-3">{{ label }}</dt><dd class="col-6 col-md-9" data-count="{{ key }}">{{ prepared.counts[key] }}</dd>{% endfor %}</dl>
 {% if prepared.ignored %}<p class="alert alert-warning">Ці колонки не завантажуються: {{ prepared.ignored|join(', ') }}.</p>{% endif %}
-{% if prepared.errors %}<div class="alert alert-danger" role="alert"><p class="mb-1">Виправте ці рядки у файлі й завантажте його ще раз. Поки що нікого не додано.</p><ul class="mb-0">{% for item in prepared.errors %}<li>Рядок {{ item.row }}: {{ item.problems|join(' ') }}</li>{% endfor %}</ul></div>{% endif %}
-<form method="post" action="/admin/people-import/confirm">
-<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token or '' }}">
-{% if token and prepared.counts.possible %}<p>Тих, хто «можливо, вже є», програма пропустить. Якщо це інша людина, поставте позначку в її рядку.</p>{% endif %}
-<div class="table-responsive"><table class="table"><thead><tr><th>Рядок</th><th>Що буде</th><th>ПІБ</th><th>Стать</th><th>Дата народження</th><th>РНОКПП</th><th>Жетон</th><th>Звання</th><th>Наказ про звання</th></tr></thead><tbody>
-{% for row in prepared.rows %}<tr data-status="{{ row.status }}"><td>{{ row.row }}</td>
-<td>{% if row.status=='new' %}Додати{% elif row.status=='exists' %}<a href="/person_full_info/{{ row.person_id }}">Уже є</a>{% else %}{% if row.person_id %}<a href="/person_full_info/{{ row.person_id }}">Можливо, вже є</a>{% else %}Можливо, повтор{% endif %}{% if token %}<label class="d-block"><input type="checkbox" name="add" value="{{ row.row }}"> Це інша людина, додати</label>{% endif %}{% endif %}{% for note in row.notes %}<div class="small text-secondary">{{ note }}</div>{% endfor %}</td>
-<td>{{ row.shown.person }}</td><td>{{ row.shown.sex }}</td><td>{{ row.shown.birth }}</td><td>{{ row['values'].tax_number or '—' }}</td><td>{{ row['values'].personal_number or '—' }}</td><td>{{ row.shown.rank }}</td><td>{{ row.shown.order }}</td></tr>{% endfor %}
+{% if prepared.errors %}<div class="alert alert-danger" role="alert"><p class="mb-1">Виправте ці рядки у файлі й завантажте його ще раз. Поки що нічого не збережено.</p><ul class="mb-0">{% for item in prepared.errors %}<li>Рядок {{ item.row }}: {{ item.problems|join(' ') }}</li>{% endfor %}</ul></div>{% endif %}
+{% if prepared.missing %}<details class="card my-3" data-missing open><summary class="card-header">Немає в довіднику відмінків: {{ prepared.missing|length }}</summary><div class="card-body">
+<p>Заповніть слово один раз, і воно підійде всім людям із файлу. Можна вставити одразу кілька клітинок з Excel. Незаповнені слова не заважають імпорту: відмінки з’являться, коли слово додадуть до довідника.</p>
+<form method="post" action="/admin/people-import/words" data-words>
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="words">
+<div class="table-responsive import-words"><table class="table table-sm"><thead><tr><th>Називний</th>{% for case,label in cases.items() if case!='nominative' %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+{% for item in prepared.missing %}<tr data-kind="{{ item.kind }}" data-sex="{{ item.sex }}" data-base="{{ item.base }}"><th scope="row">{{ item.base }}<div class="small text-secondary fw-normal">{{ parts[item.kind]|lower }}, {{ 'ч' if item.sex=='male' else 'ж' }} · людей: {{ item.count }}</div></th>
+{% for case,label in cases.items() if case!='nominative' %}<td><input class="form-control form-control-sm" data-case="{{ case }}" maxlength="100" autocomplete="off" aria-label="{{ item.base }}, {{ label|lower }}" value="{{ item.forms.get(case,'') }}"></td>{% endfor %}</tr>{% endfor %}
 </tbody></table></div>
-{% if token and (prepared.counts.new or prepared.counts.possible) %}<button class="btn btn-primary my-3">Додати людей</button>{% elif token %}<p>Усі люди з файлу вже є в програмі.</p>{% endif %}
-<a class="btn btn-outline-secondary my-3" href="/admin/people-import">{{ 'Завантажити інший файл' if token else 'Завантажити виправлений файл' }}</a>
+<p class="text-danger" data-words-problem role="alert" hidden></p>
+<button class="btn btn-primary">Зберегти слова в довідник</button>
+<button class="btn btn-outline-secondary" formaction="/admin/people-import/missing.xlsx" data-words-file>Завантажити список в Excel</button>
+<p class="small text-secondary mt-2 mb-0">Заповнений Excel завантажується в розділі <a href="/admin/dictionaries">«Довідники»</a>; потім перевірте файл людей ще раз.</p>
+</form></div></details>{% endif %}
+<form method="post" action="/admin/people-import/confirm">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}">
+{% if prepared.counts.possible %}<p>Тих, хто «можливо, вже є», програма пропустить, якщо не вибрати інше в їхньому рядку.</p>{% endif %}
+<div class="table-responsive"><table class="table"><thead><tr><th>Рядок</th><th>Що буде</th><th>ПІБ</th><th>Дані</th></tr></thead><tbody>
+{% for row in prepared.rows %}{% set plan=row.plan or {'ops':[],'fills':[],'differences':[]} %}<tr data-row="{{ row.row }}" data-status="{{ row.status }}"><td>{{ row.row }}</td>
+<td>{% if row.status=='new' %}Додати{% elif row.status=='exists' %}{{ 'Доповнити' if plan.ops else 'Уже є, без змін' }}{% else %}{{ 'Можливо, вже є' if row.person_id else 'Можливо, повтор' }}
+<select class="form-select form-select-sm my-1" name="choice" aria-label="Рішення для рядка {{ row.row }}"><option value="{{ row.row }}:">Пропустити</option>{% if row.can_fill and plan.ops %}<option value="{{ row.row }}:same">Це та сама людина, доповнити</option>{% endif %}{% if row.can_add %}<option value="{{ row.row }}:new">Це інша людина, додати</option>{% endif %}</select>{% endif %}
+{% if row.person_id %}<a class="d-block" href="/person_full_info/{{ row.person_id }}" target="_blank" rel="noopener">Відкрити анкету</a>{% endif %}
+{% for note in row.notes %}<div class="small text-secondary">{{ note }}</div>{% endfor %}</td>
+<td>{{ row.shown.person }}</td>
+<td><div>{{ row.shown.birth }} · {{ row.shown.sex }}{% if row.sex_guessed %} <span class="badge text-bg-warning">стать за по батькові</span>{% endif %} · РНОКПП {{ row['values'].tax_number or '—' }} · жетон {{ row['values'].personal_number or '—' }}</div><div>{{ row.shown.rank }}, наказ {{ row.shown.order }}</div>
+{% if row.more and row.can_add %}<details><summary>Ще буде записано: {{ row.more|length }}</summary><ul class="mb-0">{% for line in row.more %}<li>{{ line }}</li>{% endfor %}</ul></details>{% endif %}
+{% if plan.fills %}<details {{ 'open' if row.status=='exists' }}><summary>{{ 'Буде доповнено' if row.status=='exists' else 'Якщо це та сама людина, доповниться' }}: {{ plan.fills|length }}</summary><ul class="mb-0">{% for line in plan.fills %}<li>{{ line }}</li>{% endfor %}</ul></details>{% endif %}
+{% if plan.differences %}<details open class="text-danger"><summary>Розбіжності (не змінюються): {{ plan.differences|length }}</summary><ul class="mb-0">{% for line in plan.differences %}<li>{{ line }}</li>{% endfor %}</ul></details>{% endif %}
+{% if row.skipped %}<details open class="text-danger"><summary>Не завантажиться: {{ row.skipped|length }}</summary><ul class="mb-0">{% for line in row.skipped %}<li>{{ line }}</li>{% endfor %}</ul></details>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if not prepared.errors and (prepared.counts.new or prepared.counts.fill or prepared.counts.possible) %}
+{% if prepared.guessed %}<label class="d-block my-2"><input type="checkbox" name="accept_sex" value="true" required> Стать, визначену за по батькові, перевірено (рядків: {{ prepared.guessed }})</label>{% endif %}
+{% if prepared.skipped %}<label class="d-block my-2"><input type="checkbox" name="accept_skipped" value="true" required> Завантажити без значень з помилками ({{ prepared.skipped }})</label>{% endif %}
+<button class="btn btn-primary my-3">Зберегти</button>{% elif not prepared.errors %}<p>Усі люди з файлу вже є в програмі, доповнювати нічого.</p>{% endif %}
+<a class="btn btn-outline-secondary my-3" href="/admin/people-import">{{ 'Завантажити виправлений файл' if prepared.errors else 'Завантажити інший файл' }}</a>
 </form>
 {% else %}
-<ol><li>Завантажте порожній шаблон.</li><li>Заповніть аркуш «Люди»: одна людина в рядку.</li><li>Оберіть файл і натисніть «Перевірити». До підтвердження нікого не буде додано.</li></ol>
+<ol><li>Завантажте шаблон.</li><li>Заповніть аркуш «Люди» з четвертого рядка: одна людина в рядку. Перші три рядки (назва в базі, опис, зразок) не чіпайте.</li><li>Оберіть файл і натисніть «Перевірити». До підтвердження нічого не зберігається.</li></ol>
+<p>Нових людей програма додасть. У тих, хто вже є, заповнить лише порожні місця, а розбіжності покаже.</p>
 <p><a class="btn btn-outline-primary" href="/admin/people-import/template.xlsx">Завантажити шаблон</a></p>
 <form method="post" enctype="multipart/form-data" action="/admin/people-import/preview">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label for="file" class="form-label">Заповнений файл (.xlsx)</label><input type="file" class="form-control" id="file" name="file" accept=".xlsx" required>
 <button class="btn btn-primary my-3">Перевірити</button></form>
-<details><summary>Що писати в колонках</summary><div class="table-responsive"><table class="table"><thead><tr><th>Колонка</th><th>Обов’язкова</th><th>Що писати</th></tr></thead><tbody>{% for key,label,required,hint,example in columns %}<tr><td>{{ label }}</td><td>{{ 'так' if required else 'ні' }}</td><td>{{ hint }}</td></tr>{% endfor %}</tbody></table></div></details>
+<details><summary>Що писати в колонках</summary><div class="table-responsive"><table class="table"><thead><tr><th>Розділ</th><th>Колонка</th><th>Обов’язкова</th><th>Що писати</th></tr></thead><tbody>{% for column in columns %}<tr><td>{{ column.group }}</td><td>{{ column.label }}</td><td>{{ 'так' if column.required else 'ні' }}</td><td>{{ column.hint }}</td></tr>{% endfor %}</tbody></table></div></details>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if prepared is defined and prepared.missing %}<script src="/static/js/people_import.js"></script>{% endif %}{% endblock %}

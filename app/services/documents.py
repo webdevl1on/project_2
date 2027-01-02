@@ -114,16 +114,13 @@ def _validated(data, code, previous=None):
     return values
 
 
-def _write_contents(db, record, kind, data):
-    if kind.code=='tax_number':
-        if data: raise ValueError('Поточний РНОКПП редагується через Person; копіювання номера заборонено.')
-        return
-    detail=Repo.details(db,record.id) if kind.code!='passport' else None
-    values=_validated(data,kind.code,detail.subtype if detail else None)
-    if kind.code=='passport':
+def checked(data, code, previous=None):
+    """Normalized requisites without writing; the import preview uses the same rules."""
+    values=_validated(data,code,previous)
+    if code=='passport':
         from app.validators.person_validator import PersonValidator as V
         subtype=values['subtype']
-        if subtype is not None: subtype=V.validate_passport_type(subtype)
+        if subtype is not None: subtype=values['subtype']=V.validate_passport_type(subtype)
         if subtype=='id':
             values['series']=V.validate_passport_series_id(values['series']); values['number']=V.validate_passport_number_id(values['number'])
             values['issued_by']=V.validate_issued_by_id(values['issued_by'])
@@ -131,6 +128,17 @@ def _write_contents(db, record, kind, data):
             values['series']=V.validate_passport_series_book(values['series']); values['number']=V.validate_passport_number_book(values['number'])
             values['issued_by']=V.validate_issued_by_book(values['issued_by'])
         if data.get('categories') or values['extra']: raise ValueError('Для паспорта не підтримуються додаткові реквізити.')
+    return values
+
+
+def _write_contents(db, record, kind, data):
+    if kind.code=='tax_number':
+        if data: raise ValueError('Поточний РНОКПП редагується через Person; копіювання номера заборонено.')
+        return
+    detail=Repo.details(db,record.id) if kind.code!='passport' else None
+    values=checked(data,kind.code,detail.subtype if detail else None)
+    if kind.code=='passport':
+        subtype=values['subtype']
         p=Repo.passport(db,record.passport_id) if record.passport_id else Repo.add(db,Passport(person_id=record.person_id,is_active=record.is_current))
         p.passport_type=subtype
         for source,target in [('series','passport_series'),('number','passport_number'),('issued_by','passport_issued_by')]: setattr(p,target,values[source])
