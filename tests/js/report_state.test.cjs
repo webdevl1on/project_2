@@ -4,7 +4,7 @@ const S = require("../../app/static/js/report_state.js");
 
 function setup(editing=false) {
     const config = {
-        editing, revision:4, maxReports:10, maxBlocks:30, staff:[{id:5}], date:"12.02.2027",
+        editing, defaultTitle:"РАПОРТ", revision:4, maxReports:10, maxBlocks:30, staff:[{id:5}], date:"12.02.2027",
         defaults:{address:[],signature:[]}, layout:{version:1,reports:[{id:"first",author:"Автор",blocks:[
             {id:"block-1",type:"address",office:{source:"staff",id:1},role:"Адресат",fields:[]},
             {id:"body",type:"body",single_person:true,role:"Автор",paragraphs:[[{type:"text",text:"Текст  —  текст"}]]},
@@ -61,7 +61,7 @@ test("a replacement address never inherits a removed address's acting person or 
 test("undo of a removed report keeps its IDs and linked signature distinct from a new report", () => {
     const {state,config,report} = setup(true);
     const next = S.addReport(state,config);
-    const sign = next.blocks[2];
+    const sign = next.blocks.find(b=>b.type==="signature");
     S.remove(state,report);
     const fresh = S.addReport(state,config);
     state.undo();
@@ -69,7 +69,7 @@ test("undo of a removed report keeps its IDs and linked signature distinct from 
     assert.equal(new Set(items.map(item=>item.id)).size,items.length);
     assert.equal(new Set(S.addresses(state).map(a=>a.role)).size,3);
     assert.equal(S.signer(state,next,sign),report.blocks[0].role);
-    assert.equal(S.signer(state,fresh,fresh.blocks[2]),next.blocks[0].role);
+    assert.equal(S.signer(state,fresh,fresh.blocks.find(b=>b.type==="signature")),next.blocks[0].role);
 });
 test("block order, limits, approval, exact undo of paragraphs", () => {
     const {state,config,report} = setup();
@@ -86,7 +86,7 @@ test("block order, limits, approval, exact undo of paragraphs", () => {
 test("next signature links to the prior address even after reordering, deletion and undo", () => {
     const {state,config,report} = setup();
     const next = S.addReport(state,config);
-    const sign = next.blocks[2], address = report.blocks[0];
+    const sign = next.blocks.find(b=>b.type==="signature"), address = report.blocks[0];
     assert.deepEqual(sign.source,{kind:"address",report_id:report.id,block_id:address.id});
     S.move(report.blocks,0,2);
     assert.equal(S.signer(state,next,sign),address.role);
@@ -115,4 +115,19 @@ test("field options follow server catalog and one-off manual text never enters l
 });
 test("drag and keyboard share the 30–70 percent interval", () => {
     assert.deepEqual([-5,30,45.6,50,70,112].map(S.split),[30,30,46,50,70,70]);
+});
+
+test("each added report has a single independent mandatory heading", () => {
+    const {state,config} = setup();
+    const first = S.addReport(state,config);
+    assert.deepEqual(first.blocks.map(b=>b.type),["address","title","body","signature","approval"]);
+    const title = first.blocks[1];
+    assert.equal(title.text,"РАПОРТ");
+    title.text = "Заява";
+    assert.throws(()=>S.addBlock(state,config,first,"title"),/заголовок/);
+    S.remove(state,first,title);
+    assert.equal(first.blocks[1],title);
+    const second = S.addReport(state,config);
+    assert.equal(second.blocks[1].text,"РАПОРТ");
+    assert.equal(S.payload(state).layout.reports[1].blocks[1].text,"Заява");
 });

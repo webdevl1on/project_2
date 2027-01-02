@@ -58,6 +58,10 @@
     function addBlock(state, config, report, type, previous) {
         if (report.blocks.length >= config.maxBlocks) throw Error("Досягнуто обмеження кількості блоків.");
         const block = {type, id: nextId(state)};
+        if (type === "title") {
+            if (report.blocks.some(item => item.type === "title")) throw Error("У рапорті вже є заголовок.");
+            block.text = config.defaultTitle;
+        }
         if (type === "address") {
             const source = config.staff.length ? "staff" : "directory";
             if (!config[source].length) throw Error("Спершу створіть посаду у довіднику.");
@@ -80,8 +84,10 @@
         const report = {id:nextId(state), author:reports[0].author, blocks:[]};
         addBlock(state, config, report, "address");
         reports.push(report);
+        addBlock(state, config, report, "title");
         addBlock(state, config, report, "body");
         addBlock(state, config, report, "signature", previous);
+        addBlock(state, config, report, "approval");
         return report;
     }
     function move(items, from, to) {
@@ -91,7 +97,7 @@
     }
     function remove(state, report, block) {
         const list = block ? report.blocks : state.layout.reports;
-        if (!block && list.length <= 1) return;
+        if (block?.type === "title" || (!block && list.length <= 1)) return;
         const item = block || report;
         const index = list.indexOf(item);
         const removed = block ? [block] : report.blocks;

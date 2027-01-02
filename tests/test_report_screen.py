@@ -47,7 +47,7 @@ def test_draft_and_word_are_read_only_even_after_local_replacement(web):
 
     office = {"source": "staff", "id": ids["positions"][0]}
     layout = starter_layout(office)
-    address, body, signature = layout["reports"][0]["blocks"]
+    address, title, body, signature, _ = layout["reports"][0]["blocks"]
     address["candidates"] = [ids["positions"][1]]
     address["fields"] = [dict(signature["fields"][2], manual=True)]
     body["paragraphs"] = [
@@ -103,6 +103,7 @@ def test_draft_and_word_are_read_only_even_after_local_replacement(web):
         "people": {"Автор": ids["people"][0]},
         "date": "12.03.2027",
     }
+    title["text"] = "Заява про відпустку"
     missing = post("/word", **draft).json()["errors"]
     assert missing[0]["block_id"] == address["id"]
     draft["corrections"] = {"Адресат:full_name:sign:nominative": "Вручну"}
@@ -118,12 +119,15 @@ def test_draft_and_word_are_read_only_even_after_local_replacement(web):
         response.headers["content-disposition"] == 'attachment; filename="report.docx"'
     )
     doc = Document(BytesIO(response.content))
+    assert [p.text for p in doc.paragraphs if p.style.name == "ReportTitle"] == [
+        "Заява про відпустку", "РАПОРТ"
+    ]
     text = " ".join(doc.element.itertext())
     assert "ПІДЛЕГЛИЙ" in text and "Вручну" in text and "__.03.2027" in text
     assert "<b>Тест</b>" in text and "0000000001" in text
     assert db.scalar(select(ReportActing)) is None
     dated = deepcopy(draft)
-    dated["layout"]["reports"][0]["blocks"][2]["fields"][-1]["manual"] = True
+    dated["layout"]["reports"][0]["blocks"][3]["fields"][-1]["manual"] = True
     dated["corrections"]["Автор:date:hand:"] = "11.10.2026"
     assert "__.10.2026" in post("/preview", **dated).text
     dated["corrections"]["Автор:date:hand:"] = "31.02.2026"
@@ -224,3 +228,24 @@ def test_body_fields_are_scoped_to_the_draft_and_match_word(web):
     db.expire_all()
     row = db.get(ReportLayout, saved["id"])
     assert row.revision == 1 and row.layout == layout
+
+
+def test_legacy_title_is_editable_without_changing_the_saved_layout(acl_store):
+    from app.services.report_screen import screen
+    from app.services.report_storage import read_layout, save_layout
+
+    db, ids, _ = acl_store
+    layout = starter_layout({"source": "staff", "id": ids["positions"][0]})
+    blocks = layout["reports"][0]["blocks"]
+    blocks.pop(1)
+    blocks.pop()
+    blocks[0]["id"] = "title-1"
+    key = save_layout(db, "create", name="Старий макет", layout=layout)["id"]
+    for editing in (True, False):
+        draft = screen(db, key, editing)["layout"]
+        title = draft["reports"][0]["blocks"][1]
+        assert title == {"id": "title-2", "type": "title", "text": "РАПОРТ"}
+        title["text"] = "Клопотання"
+        assert read_layout(db, key)["layout"] == layout
+    save_layout(db, "update", key=key, revision=1, layout=draft)
+    assert screen(db, key, False)["layout"] == draft

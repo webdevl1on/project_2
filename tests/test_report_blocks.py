@@ -53,7 +53,7 @@ def test_two_reports_share_rendering_and_keep_structure():
     json.dumps(preview)
     assert [
         block["id"] for block in preview["reports"][0]["blocks"] if block["id"]
-    ] == ["address-1", "body-1", "approval-1", "signature-1"]
+    ] == ["address-1", "title-1", "body-1", "approval-1", "signature-1"]
     result = export_report(layout, values, corrections=corrections)
     assert not result.errors
     lines = word_lines(result.docx)
@@ -418,3 +418,46 @@ def test_new_docx_metadata_is_anonymous_and_current():
         props = Document(BytesIO(data)).core_properties
         assert props.author == props.comments == props.last_modified_by == ""
         assert start <= props.created == props.modified <= datetime.now(UTC)
+
+
+def test_custom_title_and_implicit_legacy_title_are_independent():
+    layout, values = example()
+    first, second = layout["reports"]
+    # An explicit ID in one report must not collide with an implicit one in another.
+    text = "Заява <А & Б>"
+    first["blocks"].insert(1, {"id": "title-1", "type": "title", "text": text})
+    original = deepcopy(layout)
+    preview = preview_report(layout, values)
+    titles = [
+        block for report in preview["reports"] for block in report["blocks"]
+        if block["type"] == "title"
+    ]
+    assert [block["id"] for block in titles] == ["title-1", "title-2"]
+    docx = export_report(layout, values).docx
+    assert word_lines(docx) == preview_lines(preview)
+    doc = Document(BytesIO(docx))
+    assert [p.text for p in doc.paragraphs if p.style.name == "ReportTitle"] == [
+        text, "РАПОРТ"
+    ]
+    assert doc.styles["ReportTitle"].font.size.pt == 16
+    assert doc.styles["ReportTitle"].paragraph_format.alignment.name == "CENTER"
+    assert layout == original
+
+
+@pytest.mark.parametrize("text", [None, "", "   ", "a\nb", "a\t", "a\x00", "а" * 201])
+def test_invalid_title(text):
+    layout, _, blocks = single()
+    blocks.insert(1, {"id": "heading", "type": "title", "text": text})
+    with pytest.raises(ChoiceError, match="Заголовок"):
+        validate_layout(layout)
+
+
+def test_one_title_and_thirty_legacy_blocks():
+    layout, _, blocks = single()
+    blocks.extend({"id": f"item{i}", "type": "approval"} for i in range(26))
+    blocks.insert(1, {"id": "heading", "type": "title", "text": "А" * 200})
+    validate_layout(layout)
+    blocks.pop()
+    blocks.append({"id": "second", "type": "title", "text": "Дублікат"})
+    with pytest.raises(ChoiceError, match="лише один заголовок"):
+        validate_layout(layout)

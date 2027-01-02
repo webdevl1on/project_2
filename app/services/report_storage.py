@@ -14,7 +14,7 @@ from app.models import Rank, ReportLayout, ReportOfficial, SubjectAudit
 from app.name_cases import CASES, NAME_PARTS
 from app.repositories import report_repository as repo
 from app.services import access, name_cases
-from app.services.document_generator.blocks import default_fields, validate_layout
+from app.services.document_generator.blocks import DEFAULT_TITLE, default_fields, validate_layout
 from app.services.document_generator.catalog import Choice, ChoiceError
 from app.validators.name_cases import sex, word
 
@@ -108,6 +108,7 @@ def starter_layout(office):
                         "office": {"source": source, "id": key},
                         "fields": default_fields("address"),
                     },
+                    {"id": "title-1", "type": "title", "text": DEFAULT_TITLE},
                     {
                         "id": "body-1",
                         "type": "body",
@@ -121,6 +122,7 @@ def starter_layout(office):
                         "source": {"kind": "author"},
                         "fields": default_fields("signature"),
                     },
+                    {"id": "approval-1", "type": "approval"},
                 ],
             }
         ],

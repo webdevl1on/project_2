@@ -5,13 +5,16 @@ from dataclasses import replace
 
 from app.repositories import report_repository as repo
 from app.services.document_generator.blocks import (
+    DEFAULT_TITLE,
     LABELS,
     MAX_BLOCKS,
     MAX_REPORTS,
     MAX_TEXT,
+    MAX_TITLE,
     default_fields,
     preview_report,
     report_choices,
+    with_titles,
 )
 from app.services.document_generator.catalog import (
     OPTIONS,
@@ -39,6 +42,9 @@ def screen(db, key, editing):
     addresses = Addresses(db)
     return {
         **saved,
+        "layout": with_titles(saved["layout"]),
+        "defaultTitle": DEFAULT_TITLE,
+        "maxTitle": MAX_TITLE,
         "editing": editing,
         "exampleName": Choice(
             "Автор", "full_name", "sign", "nominative", "keep"
@@ -47,7 +53,7 @@ def screen(db, key, editing):
         "labels": LABELS,
         "defaults": {kind: default_fields(kind) for kind in ("address", "signature")},
         "maxReports": MAX_REPORTS,
-        "maxBlocks": MAX_BLOCKS,
+        "maxBlocks": MAX_BLOCKS + 1,  # Includes the mandatory title.
         "maxText": MAX_TEXT,
         "date": format_calendar_date(addresses.roster.on),
         "staff": staff_data(db, roster=addresses.roster, positions_only=True),

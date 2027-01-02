@@ -123,6 +123,7 @@ body.ui-shell.report-shell {height:100dvh; overflow:hidden; display:flex; flex-d
 #rs-paper p {margin:0; font:inherit; white-space:pre-wrap; min-height:.9em}
 #rs-paper .ReportAddress {margin-left:105mm}
 #rs-paper .ReportBody {text-align:justify; text-indent:12.7mm; font-weight:400}
+.rs-card[data-kind="title"] .form-control {font:bold 16pt/1.3 "Times New Roman","Liberation Serif",serif; text-align:center}
 #rs-paper .ReportTitle {font-size:16pt; text-align:center}
 #rs-paper .ReportPosition {margin-right:95mm}
 #rs-paper .ReportName {text-align:right}

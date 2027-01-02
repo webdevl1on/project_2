@@ -59,15 +59,18 @@ def test_layout_versions_copy_disable_and_no_sensitive_audit(acl_store):
     db, i, _ = acl_store
     layout = storage.starter_layout(ref(i["positions"][0]))
     blocks = layout["reports"][0]["blocks"]
-    assert [b["type"] for b in blocks] == ["address", "body", "signature"]
-    assert blocks[1]["paragraphs"] == [[]] and blocks[2]["source"] == {"kind": "author"}
+    assert [b["type"] for b in blocks] == [
+        "address", "title", "body", "signature", "approval"
+    ]
+    assert blocks[1]["text"] == "РАПОРТ"
+    assert blocks[2]["paragraphs"] == [[]] and blocks[3]["source"] == {"kind": "author"}
     first = storage.save_layout(db, "create", name=" Відпустка ", layout=layout)
     assert first["revision"] == 1
     with pytest.raises(storage.Conflict):
         storage.save_layout(db, "create", name="ВІДПУСТКА", layout=layout)
     key = first["id"]
     copied = storage.save_layout(db, "copy", key=key, revision=1, name="Копія")
-    blocks[1]["paragraphs"][0].append({"type": "text", "text": "Секретний текст"})
+    blocks[2]["paragraphs"][0].append({"type": "text", "text": "Секретний текст"})
     saved = storage.save_layout(db, "update", key=key, revision=1, layout=layout)
     assert (
         saved["revision"] == 2
@@ -210,7 +213,7 @@ def test_external_forms_vacancy_mixed_sources_and_no_silent_reassignment(acl_sto
     set_acting(db, staff, office)
     assert Addresses(db).resolve(staff)["values"]["Адресат:rank:dative"] == "солдату"
     layout = storage.starter_layout(target)
-    layout["reports"][0]["blocks"].pop()
+    layout["reports"][0]["blocks"].pop(3)
     assert export_report(layout, Addresses(db).resolve(target)["values"]).docx
     storage.save_official(db, {**data, "name": "Олег"}, key=official, revision=1)
     assert Addresses(db).resolve(target)["vacant"]
@@ -292,7 +295,7 @@ def test_pages_and_api_real_mfa_csrf_revision_conflict(web):
     key = created.json()["id"]
     path = f"/layouts/{key}"
     changed = deepcopy(created.json()["layout"])
-    changed["reports"][0]["blocks"][1]["paragraphs"] = [
+    changed["reports"][0]["blocks"][2]["paragraphs"] = [
         [{"type": "text", "text": "Тест"}]
     ]
     assert post(path + "/update", revision=1, layout=changed).status_code == 200

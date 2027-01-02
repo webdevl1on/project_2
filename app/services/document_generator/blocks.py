@@ -20,8 +20,11 @@ VERSION = 1
 MAX_REPORTS = 10
 MAX_BLOCKS = 30
 MAX_TEXT = 20_000
+MAX_TITLE = 200
+DEFAULT_TITLE = "РАПОРТ"
 LABELS = {
     "address": "Адресат",
+    "title": "Заголовок",
     "body": "Тіло рапорту",
     "signature": "Підписант",
     "approval": "Погоджувачі",
@@ -126,7 +129,14 @@ def _index(layout):
             _unique(report, seen)
             validate_role(report["author"])
             blocks = report["blocks"]
-            if not isinstance(blocks, list) or len(blocks) > MAX_BLOCKS:
+            if not isinstance(blocks, list) or len(blocks) > MAX_BLOCKS + 1:
+                raise ChoiceError(f"Очікується до {MAX_BLOCKS} блоків і заголовок.")
+            titles = sum(
+                isinstance(b, dict) and b.get("type") == "title" for b in blocks
+            )
+            if titles > 1:
+                raise ChoiceError("У рапорті може бути лише один заголовок.")
+            if len(blocks) - titles > MAX_BLOCKS:
                 raise ChoiceError(f"Очікується список до {MAX_BLOCKS} блоків.")
         except ChoiceError as exc:
             raise ChoiceError(f"Рапорт №{number} · {exc}") from exc
@@ -239,6 +249,18 @@ def _body(block, remaining):
 
 def _lines(block, author, addresses, remaining, manual):
     kind = block["type"]
+    if kind == "title":
+        _keys(block, BASE_KEYS | {"text"})
+        text = block["text"]
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or len(text) > MAX_TITLE
+            or _INVALID_XML.search(text)
+            or re.search(r"[\t\n\r\x7f-\x9f\u2028\u2029]", text)
+        ):
+            raise ChoiceError(f"Введіть заголовок одним рядком до {MAX_TITLE} символів.")
+        return [Line("ReportTitle", (text,))], 0
     if kind == "approval":
         _keys(block, BASE_KEYS)
         return [], 0
@@ -274,15 +296,33 @@ def _lines(block, author, addresses, remaining, manual):
     return _signature_lines(enabled), len(items)
 
 
+def with_titles(layout):
+    """Expose implicit v1 headings in their original positions after indexing IDs."""
+    reports = layout["reports"]
+    used = {r["id"] for r in reports}
+    used.update(b["id"] for r in reports for b in r["blocks"])
+    result = []
+    serial = 0
+    for report in reports:
+        blocks = report["blocks"]
+        kinds = [b["type"] for b in blocks]
+        if "title" in kinds:
+            result.append(report)
+            continue
+        serial += 1
+        while f"title-{serial}" in used:
+            serial += 1
+        title = {"id": f"title-{serial}", "type": "title", "text": DEFAULT_TITLE}
+        if "body" in kinds:
+            index = kinds.index("body")
+        else:
+            index = max((i + 1 for i, k in enumerate(kinds) if k == "address"), default=0)
+        result.append({**report, "blocks": [*blocks[:index], title, *blocks[index:]]})
+    return {**layout, "reports": result}
+
+
 def _with_spacing(blocks, previous):
     """Share one pair of blank paragraphs where a title meets a report boundary."""
-    last_address = max(
-        (i for i, b in enumerate(blocks) if b.type == "address"), default=-1
-    )
-    title = next(
-        (i for i, b in enumerate(blocks) if b.type == "body"), last_address + 1
-    )
-    blocks.insert(title, Block(None, "title", [Line("ReportTitle", ("РАПОРТ",))]))
     gap = Block(None, "gap", [Line("ReportGap"), Line("ReportGap")])
     result = []
     first = True
@@ -309,7 +349,7 @@ def _plan(layout, manual=None):
     remaining = MAX_SLOTS
     previous = None
     reports = []
-    for number, report in enumerate(layout["reports"], 1):
+    for number, report in enumerate(with_titles(layout)["reports"], 1):
         blocks = []
         for index, block in enumerate(report["blocks"], 1):
             kind = block["type"]

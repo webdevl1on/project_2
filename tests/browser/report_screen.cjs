@@ -10,7 +10,7 @@ module.exports = async ({page, context, base}) => {
     const get = async () => (await context.request.get(url+"/layouts/"+id)).json();
     const saved = await get();
     const layout = saved.layout;
-    const [address,body] = layout.reports[0].blocks;
+    const [address,,body] = layout.reports[0].blocks;
     const field = (field,format,register) => ({type:"field",field,format,case:"nominative",register});
     const text = text => ({type:"text",text});
     body.paragraphs = [
@@ -75,12 +75,25 @@ module.exports = async ({page, context, base}) => {
     await recommended.locator("input:checked").waitFor();
     assert.equal(await recommended.locator("input:checked").count(),1);
     await card("address").locator(".rs-toggle").click();
-    await click("+ Додати блок");
-    await click("Погоджувачі");
+    const titles = page.locator("#rs-paper .ReportTitle");
+    const titleInput = card("title").getByLabel("Текст заголовка");
+    assert.deepEqual(await page.locator("[data-kind]").evaluateAll(items => items.map(b=>b.dataset.kind)),
+        ["address","title","body","signature","approval"]);
+    await titles.first().click();
+    assert.ok(await titleInput.evaluate(node => node === document.activeElement));
+    assert.equal(await titleInput.inputValue(),"РАПОРТ");
+    assert.equal(await card("title").getByRole("button",{name:"Прибрати блок"}).count(),0);
+    await titleInput.fill("ЗАЯВА");
+    await wait();
+    assert.equal(await titles.first().innerText(),"ЗАЯВА");
+    await click("Повернути «РАПОРТ»");
+    assert.equal(await titleInput.inputValue(),"РАПОРТ");
+    await titleInput.fill("Клопотання");
+    await card("title").locator(".rs-toggle").click();
     await wait();
     await card("approval").locator(".rs-grip").dragTo(card("signature").locator(".rs-toggle"));
     assert.deepEqual(await page.locator("[data-kind]").evaluateAll(items => items.map(b=>b.dataset.kind)),
-        ["address","body","approval","signature"]);
+        ["address","title","body","approval","signature"]);
     await card("approval").getByRole("button",{name:"Прибрати блок"}).click();
     await click("Скасувати вилучення");
     await wait();
@@ -101,7 +114,8 @@ module.exports = async ({page, context, base}) => {
     await click("Зберегти макет");
     await page.getByText("Макет збережено.",{exact:true}).waitFor();
     const changed = await get();
-    assert.deepEqual(changed.layout.reports[0].blocks[1],body);
+    assert.equal(changed.layout.reports[0].blocks[1].text,"Клопотання");
+    assert.deepEqual(changed.layout.reports[0].blocks[2],body);
     // A second synthetic office and existing body, supplied through the v1 contract.
     const office = await context.request.post(url+"/officials",{data:{
         name_nominative:"командир бригади",name_genitive:"командира бригади",name_dative:"командиру бригади",
@@ -109,7 +123,7 @@ module.exports = async ({page, context, base}) => {
         manual_name_dative:"Петрові",manual_surname_dative:"Прикладовому"
     }});
     assert.equal(office.status(),200);
-    const [nextAddress,nextBody] = changed.layout.reports[1].blocks;
+    const [nextAddress,,nextBody] = changed.layout.reports[1].blocks;
     nextAddress.office.id = (await office.json()).id;
     nextBody.paragraphs = [[text("Клопочу по суті рапорту військовослужбовця про надання відпустки.")]];
     const standard = await (await context.request.post(url+"/layouts/"+id+"/update",{
@@ -121,6 +135,12 @@ module.exports = async ({page, context, base}) => {
     await wait();
     assert.equal(await page.locator("#save-layout").count(),0);
     assert.equal(await page.locator(".rs-panel").count(),0);
+    assert.deepEqual(await titles.allTextContents(),["Клопотання","РАПОРТ"]);
+    await titles.first().click();
+    await titleInput.fill("ЗАЯВА <А & Б>");
+    await wait();
+    assert.deepEqual(await titles.allTextContents(),["ЗАЯВА <А & Б>","РАПОРТ"]);
+    await card("title").locator(".rs-toggle").click();
     await click("Зберегти Word");
     const missingBody = page.locator("#rs-errors button").filter({hasText:"Тіло рапорту"});
     await missingBody.first().click();
@@ -235,6 +255,7 @@ from docx import Document
 import sys
 doc = Document(sys.argv[1])
 text = " ".join(doc.element.itertext())
+assert [p.text for p in doc.paragraphs if p.style.name=="ReportTitle"] == ["ЗАЯВА <А & Б>","РАПОРТ"]
 assert "Тестові ПРИКЛАДУ" in text and "АЛЬФА" in text and "ЗРАЗКОВИЙ" in text
 `,await download.path()]);
     // Replacing an address and then undoing must keep both offices independent.

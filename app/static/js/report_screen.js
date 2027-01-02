@@ -148,7 +148,7 @@
         const field = index < 0 ? null : card.panel.querySelectorAll(".rs-field[data-enabled]")[index];
         if (field) field.scrollIntoView({block:"center"});
         const target = field?.querySelector("[data-manual], [data-source]");
-        (target || card.toggle).focus({preventScroll:true});
+        (target || card.titleInput || card.toggle).focus({preventScroll:true});
     }
 
     function search(label, choose, block) {
@@ -480,6 +480,25 @@
             notice("");
         }));
     }
+    function titlePanel(card,block) {
+        const label = "Текст заголовка";
+        const field = input(label,block.text,value => {
+            block.text = value.trim() || config.defaultTitle;
+            draftChanged();
+        });
+        card.titleInput = field;
+        field.maxLength = config.maxTitle;
+        field.placeholder = config.defaultTitle;
+        field.onblur = () => { field.value = block.text; };
+        const reset = button("Повернути «РАПОРТ»", () => {
+            field.value = block.text = config.defaultTitle;
+            draftChanged();
+            field.focus();
+        },"btn btn-sm btn-outline-secondary");
+        const row = el("div","rs-row justify-content-between");
+        row.append(el("span","rs-sub","По центру · 16 пт"),reset);
+        card.panel.append(labelled(label,field),row);
+    }
     function blockCard(report,block,index) {
         const card = shell(block.id, config.labels[block.type], "");
         card.node.dataset.block = block.id;
@@ -506,12 +525,16 @@
             drag = null;
         };
         card.bar.prepend(grip);
-        card.bar.append(arrows(report.blocks,index,"Блок"),button("×",() => remove(report,block),"rs-icon","Прибрати блок"));
+        card.bar.append(arrows(report.blocks,index,"Блок"));
+        if (block.type !== "title") {
+            card.bar.append(button("×",() => remove(report,block),"rs-icon","Прибрати блок"));
+        }
         if (block.type === "approval") {
             card.sub.textContent = "Місце в рапорті. Налаштування з’являться згодом.";
             card.panel.append("Погоджувачі з’являться згодом. До Word цей блок не додається.");
         }
         if (expanded.has(block.id)) {
+            if (block.type === "title") titlePanel(card,block);
             if (block.type === "address") addressPanel(card,block);
             if (block.type === "signature") signaturePanel(card,block);
             if (block.fields) fieldsPanel(card,report,block);
@@ -564,6 +587,7 @@
             add.disabled = report.blocks.length >= config.maxBlocks;
             tools.append(add,choices);
             for (const [kind,label] of Object.entries(config.labels)) {
+                if (kind === "title") continue;
                 choices.append(button(label, () => {
                     try {
                         const item = S.addBlock(state,config,report,kind);

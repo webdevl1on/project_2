@@ -60,7 +60,7 @@ window.reportPreview = function (openBlock) {
 
     function highlight(id) {
         for (const block of paper.children) {
-            block.classList.toggle("rs-highlight", Boolean(id) && block.dataset.target === id && !block.classList.contains("rs-title-link"));
+            block.classList.toggle("rs-highlight", Boolean(id) && block.dataset.target === id);
         }
     }
     function highlightField(id,slot) {
@@ -76,10 +76,9 @@ window.reportPreview = function (openBlock) {
         for (const report of reports) {
             for (const block of report.blocks) {
                 const container = document.createElement("div");
-                const target = block.id || (block.type === "title" && report.blocks.find(b => b.type === "body")?.id);
+                const target = block.id;
                 if (target) {
                     container.dataset.target = target;
-                    if (!block.id) container.classList.add("rs-title-link");
                     container.tabIndex = 0;
                     container.setAttribute("role", "button");
                     const activate = event => openBlock(target,paper.hasAttribute("aria-busy") ? undefined : event.target.dataset.slot);
