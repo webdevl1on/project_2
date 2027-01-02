@@ -63,6 +63,14 @@ window.reportPreview = function (openBlock) {
             block.classList.toggle("rs-highlight", Boolean(id) && block.dataset.target === id && !block.classList.contains("rs-title-link"));
         }
     }
+    function highlightField(id,slot) {
+        for (const section of paper.children) {
+            if (section.dataset.target !== id) continue;
+            for (const field of section.querySelectorAll("[data-slot]")) {
+                field.classList.toggle("rb-current",field.dataset.slot === slot);
+            }
+        }
+    }
     function draw(reports, active) {
         const content = document.createDocumentFragment();
         for (const report of reports) {
@@ -74,11 +82,12 @@ window.reportPreview = function (openBlock) {
                     if (!block.id) container.classList.add("rs-title-link");
                     container.tabIndex = 0;
                     container.setAttribute("role", "button");
-                    container.onclick = () => openBlock(target);
+                    const activate = event => openBlock(target,paper.hasAttribute("aria-busy") ? undefined : event.target.dataset.slot);
+                    container.onclick = activate;
                     container.onkeydown = event => {
                         if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            openBlock(target);
+                            activate(event);
                         }
                     };
                 }
@@ -96,6 +105,10 @@ window.reportPreview = function (openBlock) {
                             const field = document.createElement("span");
                             field.textContent = part.value;
                             field.dataset.slot = part.slot;
+                            if (block.type === "body") {
+                                field.tabIndex = 0;
+                                field.title = part.label;
+                            }
                             if (part.missing) field.className = "rs-missing";
                             p.append(field);
                         }
@@ -109,5 +122,5 @@ window.reportPreview = function (openBlock) {
         highlight(active);
         resize();
     }
-    return {draw, panel, highlight};
+    return {draw, panel, highlight, highlightField};
 };

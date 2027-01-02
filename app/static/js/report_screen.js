@@ -111,10 +111,27 @@
             }
         }, 240);
     }
-    function changed() {
+    function draftChanged() {
         dirty = state.editing && JSON.stringify(state.layout) !== saved;
-        render();
         schedule();
+    }
+    function correct(key, text) {
+        if (text === undefined) state.corrections.delete(key);
+        else state.corrections.set(key,text);
+        for (const other of root.querySelectorAll("[data-manual]")) {
+            if (other.dataset.manual === key && other !== document.activeElement) {
+                other.value = text ?? "";
+            }
+        }
+        draftChanged();
+    }
+    const bodyEditor = reportEditor({
+        state,config,el,button,check,select,labelled,input,search,changed,draftChanged,correct,notice,
+        highlight:preview.highlightField
+    });
+    function changed() {
+        render();
+        draftChanged();
     }
     function openBlock(id, slot) {
         preview.panel("editor");
@@ -126,11 +143,12 @@
         card.node.scrollIntoView({block:"nearest"});
         const parts = card.parts || [];
         const index = parts.findIndex(part => part.slot === slot);
-        const field = index < 0 ? null : card.panel.querySelectorAll(".rs-field[data-enabled], .rs-body mark")[index];
-        if (field) field.scrollIntoView({block:"center"});
-        const target = field?.matches("mark") ? field : field?.querySelector("[data-manual], [data-source]");
-        (target || card.toggle).focus({preventScroll:true});
         preview.highlight(id);
+        if (index >= 0 && card.selectField) return card.selectField(index);
+        const field = index < 0 ? null : card.panel.querySelectorAll(".rs-field[data-enabled]")[index];
+        if (field) field.scrollIntoView({block:"center"});
+        const target = field?.querySelector("[data-manual], [data-source]");
+        (target || card.toggle).focus({preventScroll:true});
     }
 
     function search(label, choose, block) {
@@ -170,22 +188,26 @@
         const current = state.people.get(role);
         if (current) {
             const chosen = el("div","rs-notice mb-2",current.label);
-            chosen.append(button("Очистити", () => {
-                S.clearRole(state, role);
+            if (!ReportBody.inUse(state.layout,role)) chosen.append(button("Очистити", () => {
+                if (S.clearRole(state,role)) notice("Разові виправлення попередньої особи скинуто.");
                 state.people.delete(role);
+                lastPreview = null;
                 changed();
             }, "btn btn-sm btn-outline-secondary"));
             box.append(chosen);
         }
         box.append(search("Виберіть особу · " + role, item => {
-            S.clearRole(state, role);
+            if (current?.id === item.id) return;
+            if (S.clearRole(state,role)) notice("Разові виправлення попередньої особи скинуто.");
             state.people.set(role, item);
+            lastPreview = null;
             changed();
         }));
         return box;
     }
     function peoplePanel() {
-        const roles = S.roles(state);
+        const roles = [...new Set([...state.bodyRoles,...S.roles(state)])].filter(
+            role => !S.addresses(state).some(a => a.role === role));
         const names = roles.map((role,index) => {
             const label = state.editing ? config.exampleName : state.people.get(role)?.label || role;
             return (index + 1) + " · " + label;
@@ -193,9 +215,14 @@
         const card = shell(peopleCard,"Особи в рапорті", names.join("  •  ") || "Немає окремих учасників");
         if (expanded.has(peopleCard)) {
             roles.forEach((role, index) => {
-                card.panel.append(el("strong","", (index+1) + " · " + role));
+                const heading = el("div","rs-row");
+                heading.append(el("strong","rs-grow", (index+1) + " · " + role));
+                if (role.startsWith("Інша особа")) heading.append(button("Прибрати особу",
+                    () => bodyEditor.removePerson(role),"btn btn-sm btn-outline-danger"));
+                card.panel.append(heading);
                 card.panel.append(state.editing ? el("div","rs-sub",config.exampleName + " · приклад") : person(role));
             });
+            bodyEditor.addPerson(card.panel,changed);
             if (!state.editing) {
                 const date = input("Дата рапорту",state.date, text => {
                     state.date = text;
@@ -210,7 +237,7 @@
     }
 
     function chooseOverride(block, selection) {
-        S.clearRole(state, block.role);
+        if (S.clearRole(state,block.role)) notice("Разові виправлення попереднього адресата скинуто.");
         if (selection) state.overrides.set(block.id, selection);
         else state.overrides.delete(block.id);
         lastPreview = null;
@@ -381,13 +408,8 @@
             row.append(controls);
             section.append(row);
             if (item.manual && !state.editing) {
-                const text = input("Вручну · "+field.label, state.corrections.get(key) || "", value => {
-                    state.corrections.set(key,value);
-                    for (const other of root.querySelectorAll("[data-manual]")) {
-                        if (other !== text && other.dataset.manual === key) other.value = value;
-                    }
-                    schedule();
-                });
+                const text = input("Вручну · "+field.label, state.corrections.get(key) || "",
+                    value => correct(key,value));
                 text.dataset.manual = key;
                 text.placeholder = item.field === "date" ? "дд.мм.рррр" : "Значення лише для цього рапорту";
                 if (item.field === "date") text.maxLength = 10;
@@ -426,24 +448,6 @@
             block.fields.push(S.fieldFor(catalog,code,block.type));
             changed();
         }));
-    }
-    function bodyPanel(card, block) {
-        const body = el("div","rs-body");
-        for (const paragraph of block.paragraphs) {
-            const p = el("div");
-            for (const part of paragraph) {
-                if (part.type === "text") {
-                    p.append(part.text);
-                } else {
-                    const mark = el("mark","",catalog.fields[part.field].label);
-                    mark.tabIndex = -1;
-                    p.append(mark);
-                }
-            }
-            if (!paragraph.length) p.append(el("br"));
-            body.append(p);
-        }
-        card.panel.append(body, el("small","rs-sub","Текст доступний для перегляду. Редагування абзаців з’явиться на наступному етапі."));
     }
     function shell(id, title, summary) {
         const open = expanded.has(id);
@@ -511,7 +515,7 @@
             if (block.type === "address") addressPanel(card,block);
             if (block.type === "signature") signaturePanel(card,block);
             if (block.fields) fieldsPanel(card,report,block);
-            if (block.type === "body") bodyPanel(card,block);
+            if (block.type === "body") bodyEditor.attach(card,report,block);
         }
         return card.node;
     }
@@ -521,6 +525,7 @@
                 const card = cards.get(block.id);
                 if (!card || block.type === "approval") continue;
                 card.parts = block.lines.flatMap(line => line.fragments).filter(p => p.type === "field");
+                card.updateBody?.(result.originals);
                 const lines = block.lines.map(line => line.fragments.map(p => p.value).join("").trim()).filter(Boolean);
                 card.sub.textContent = lines.join(" · ").slice(0,220) || (block.type === "body" ? "Порожній абзац" : "Поля вимкнено");
                 const info = result.addresses[block.id];

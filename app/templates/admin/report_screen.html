@@ -59,7 +59,9 @@
 {% endblock %}
 {% block scripts %}
 <script id="rs-config" type="application/json">{{ screen | tojson }}</script>
+<script src="/static/js/report_body.js"></script>
 <script src="/static/js/report_state.js"></script>
+<script src="/static/js/report_editor.js"></script>
 <script src="/static/js/report_preview.js"></script>
 <script src="/static/js/report_screen.js"></script>
 {% endblock %}

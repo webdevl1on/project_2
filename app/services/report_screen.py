@@ -1,12 +1,14 @@
 """Read-only preparation of a report draft. No persistence of selections or files."""
 
 from collections import defaultdict
+from dataclasses import replace
 
 from app.repositories import report_repository as repo
 from app.services.document_generator.blocks import (
     LABELS,
     MAX_BLOCKS,
     MAX_REPORTS,
+    MAX_TEXT,
     default_fields,
     preview_report,
     report_choices,
@@ -21,7 +23,12 @@ from app.services.document_generator.catalog import (
 from app.services.document_generator.report_docx import export_report
 from app.services.document_staff import PROFILE_FIELDS, person_fields, staff_data
 from app.services.report_addresses import Addresses, person_label
-from app.services.report_storage import identifier, read_layout, reference
+from app.services.report_storage import (
+    identifier,
+    read_layout,
+    reference,
+    validate_body_roles,
+)
 from app.utils.date_utils import format_calendar_date, parse_exact_date
 
 
@@ -41,6 +48,7 @@ def screen(db, key, editing):
         "defaults": {kind: default_fields(kind) for kind in ("address", "signature")},
         "maxReports": MAX_REPORTS,
         "maxBlocks": MAX_BLOCKS,
+        "maxText": MAX_TEXT,
         "date": format_calendar_date(addresses.roster.on),
         "staff": staff_data(db, roster=addresses.roster, positions_only=True),
         "directory": [
@@ -130,6 +138,7 @@ def prepare(db, data, *, word=False):
     addresses = Addresses(db)
     layout = data.get("layout")
     choices = list(report_choices(layout))
+    validate_body_roles(layout)
     example = data.get("example", False)
     mode = data.get("mode", "current")
     if (
@@ -202,7 +211,22 @@ def prepare(db, data, *, word=False):
         values.update({role + ":" + k: v for k, v in selected["values"].items()})
     if word:
         return export_report(layout, values, corrections=corrections)
+    # Corrections refer to the formatted value before the per-occurrence register.
+    originals = {}
+    for choice in choices:
+        key = choice.correction_key
+        if key in originals:
+            continue
+        try:
+            originals[key] = (
+                format_calendar_date(day)
+                if choice.field == "date"
+                else replace(choice, register="keep").render("", values, False)
+            )
+        except ChoiceError:
+            originals[key] = ""
     return {
         **preview_report(layout, values, corrections=corrections),
+        "originals": originals,
         "addresses": info,
     }

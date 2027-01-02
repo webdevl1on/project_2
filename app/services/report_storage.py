@@ -127,8 +127,34 @@ def starter_layout(office):
     }
 
 
+def validate_body_roles(layout):
+    """Check role references after the v1 structure and choices have been validated."""
+    declared = {report["author"] for report in layout["reports"]}
+    used = set()
+    for report in layout["reports"]:
+        for block in report["blocks"]:
+            if block["type"] == "address":
+                declared.add(block["role"])
+            elif block["type"] == "signature" and block["source"]["kind"] == "person":
+                declared.add(block["source"]["role"])
+            elif block["type"] == "body":
+                if block["single_person"]:
+                    used.add(block["role"])
+                else:
+                    used.update(
+                        item["role"]
+                        for line in block["paragraphs"]
+                        for item in line
+                        if item["type"] == "field"
+                    )
+    for role in used - declared:
+        if not re.fullmatch(r"Інша особа(?: (?:[2-9]|[1-9][0-9]+))?", role):
+            raise ChoiceError("Невідома роль у тілі рапорту.")
+
+
 def _validate(layout):
     validate_layout(layout)
+    validate_body_roles(layout)
     for report in layout["reports"]:
         for block in report["blocks"]:
             if block["type"] == "address":

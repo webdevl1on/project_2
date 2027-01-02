@@ -161,3 +161,66 @@ def test_draft_and_word_are_read_only_even_after_local_replacement(web):
         broken = deepcopy(layout)
         broken["reports"][0]["blocks"][0].update(bad)
         assert post("/preview", layout=broken).status_code == 422
+
+
+def test_body_fields_are_scoped_to_the_draft_and_match_word(web):
+    from tests.test_report_blocks import preview_lines, word_lines
+
+    client, db, ids, _ = web
+    headers = security.sign_in(client, "admin")
+
+    def post(path, **data):
+        response = client.post(ROOT + path, json=data, headers=headers)
+        assert response.headers["cache-control"] == "private, no-store"
+        return response
+
+    layout = starter_layout({"source": "staff", "id": ids["positions"][0]})
+    report = layout["reports"][0]
+    field = {
+        "type": "field",
+        "role": "Автор",
+        "field": "name",
+        "format": "full",
+        "case": "nominative",
+        "register": "keep",
+    }
+    literal = "  <i>Київ</i>  — «п’ять»  "
+    report["blocks"] = [
+        {
+            "type": "body",
+            "id": "body",
+            "single_person": False,
+            "paragraphs": [
+                [
+                    {"type": "text", "text": literal},
+                    field,
+                    dict(field, register="upper"),
+                ],
+                [],
+                [dict(field, role="Інша особа")],
+            ],
+        }
+    ]
+    saved = post("/layouts", name="Двоє", layout=layout).json()
+    key = "Автор:name:full:nominative"
+    data = {
+        "layout": layout,
+        "people": {"Автор": ids["people"][0], "Інша особа": ids["people"][1]},
+    }
+    initial = post("/preview", **data).json()
+    assert initial["originals"][key]
+    data["corrections"] = {key: "Виправлено"}
+    result = post("/preview", **data).json()
+    assert result["originals"] == initial["originals"]
+    lines = preview_lines(result)
+    assert literal + "ВиправленоВИПРАВЛЕНО" in lines
+    assert lines[-1] == preview_lines(initial)[-1]
+    assert lines == word_lines(post("/word", **data).content)
+    for invalid in ({"role": "Невідома"}, {"field": "markup"}, {"person_id": 1}):
+        broken = deepcopy(layout)
+        broken["reports"][0]["blocks"][0]["paragraphs"][0][1].update(invalid)
+        for path in ("/preview", "/word", f"/layouts/{saved['id']}/update"):
+            assert post(path, layout=broken, revision=1).status_code == 422
+    db.expire_all()
+    row = db.get(ReportLayout, saved["id"])
+    assert row.revision == 1 and row.layout == layout

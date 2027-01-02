@@ -278,6 +278,7 @@ assert "Тестові ПРИКЛАДУ" in text and "АЛЬФА" in text and "�
     await dialog.accept();
     await leaving;
     await tab.close();
+    await require("./report_body.cjs")({page,context,url,id,get,wait,shot});
     assert.deepEqual(failures,[]);
     console.log("PASS report screen: modes, acting, vacancy, split, scrolling, Word, three themes, mobile");
 };

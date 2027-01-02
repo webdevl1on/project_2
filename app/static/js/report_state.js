@@ -1,8 +1,8 @@
 /* No DOM, requests or persistence. A draft owns a copy of the versioned layout. */
 (function (root, factory) {
-    if (typeof module !== "undefined") module.exports = factory();
-    else root.ReportState = factory();
-})(globalThis, () => {
+    if (typeof module !== "undefined") module.exports = factory(require("./report_body.js"));
+    else root.ReportState = factory(root.ReportBody);
+})(globalThis, Body => {
     "use strict";
 
     function start(config) {
@@ -14,7 +14,8 @@
         };
         // Deleted items may return via undo. Their keys still own draft-only values.
         state.initialIds = new Set([...state.layout.reports, ...blocks(state)].map(item => item.id));
-        state.usedRoles = new Set([...roles(state), ...addresses(state).map(a => a.role)]);
+        state.bodyRoles = Body.bodyRoles(state.layout);
+        state.usedRoles = new Set([...state.bodyRoles, ...roles(state), ...addresses(state).map(a => a.role)]);
         return state;
     }
     const blocks = state => state.layout.reports.flatMap(report => report.blocks);
@@ -112,9 +113,11 @@
         return links.length;
     }
     function clearRole(state, role) {
+        const before = state.corrections.size;
         for (const key of state.corrections.keys()) {
             if (key.startsWith(role + ":")) state.corrections.delete(key);
         }
+        return before !== state.corrections.size;
     }
     const correction = (role, field) => [role, field.field, field.format, field.case].join(":");
     function payload(state) {
@@ -127,6 +130,11 @@
             const manual = new Set();
             for (const report of state.layout.reports) {
                 for (const block of report.blocks) {
+                    if (block.type === "body") {
+                        for (const part of Body.fields(block)) {
+                            manual.add(correction(block.single_person ? block.role : part.role,part));
+                        }
+                    }
                     for (const field of block.fields || []) {
                         if (field.manual && field.enabled) manual.add(correction(block.role || signer(state, report, block), field));
                     }
