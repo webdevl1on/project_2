@@ -6,7 +6,7 @@
 
 `templates/layouts/base.html` надає єдиний HTML-документ, early theme script, Bootstrap **5.3.8** із SRI, спільні стилі, персональний CSRF/session script, верхню панель, overlay sidebar, breadcrumbs і робочу область. `layouts/auth.html` успадковує ту саму основу з компактним оформленням входу/MFA. Дубльовані Bootstrap/навігацію/метадані видалено зі сторінок. Сторінкові скрипти, їхній порядок, форми та необхідні CSS залишено.
 
-43 повні шаблони використовують inheritance. Фрагменти відповідей contacts/geography/overview/assignment audit залишаються фрагментами, отримують тему від батьківського документа; повторну оболонку в AJAX не вставляти. `search_person.html` та `admin/login.html` — legacy без активних HTML-обробників; вони також адаптовані, маршрути для них не створювалися. Чинний `/admin/login` залишається захищеним перенаправленням.
+44 повні шаблони використовують inheritance. Фрагменти відповідей contacts/geography/overview/assignment audit залишаються фрагментами, отримують тему від батьківського документа; повторну оболонку в AJAX не вставляти. `search_person.html` та `admin/login.html` — legacy без активних HTML-обробників; вони також адаптовані, маршрути для них не створювалися. Чинний `/admin/login` залишається захищеним перенаправленням.
 
 | Сторінки / наявні форми | Шаблони |
 | --- | --- |
@@ -15,7 +15,7 @@
 | `/person-positions`, `/staff/history`, preview імпорту, помилка кадрової операції | `person_positions`, `staff_history`, `staff_import_preview`, `staff_error` |
 | `/events`, `/events/problems`, редактори подій | `event_journal`, `event_problems`, чинні `components/person_events`, `journal_header`, `event_badge` |
 | `/admin`, `/admin/staff`, словники та Excel | `admin/index`, `staff`, `dictionaries`, `dictionary_form`, `import_preview`, `error` |
-| `/admin/reports`, `/admin/reports/officials` | `admin/reports`, `admin/report_officials` (лише Admin) |
+| `/admin/reports`, `/admin/reports/officials`, `/admin/reports/{id}/create` і `/admin/reports/{id}/edit` | `admin/reports`, `admin/report_officials`, `admin/report_screen` (лише Admin) |
 | `/admin/tcc`, `/admin/tcc/new`, редагування та preview | `admin/tcc`, `tcc_form`, `tcc_preview` |
 | `/admin/organization`, `/admin/organization/staff` | `admin/organization`, `organization_staff` |
 | `/admin/users`, `/admin/users/new`, деталізація й аудит | `admin/users`, `user_new`, `user_detail`, `account_audit` |

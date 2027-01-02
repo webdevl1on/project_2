@@ -21,7 +21,7 @@ HTML_PATHS = frozenset({'/persons','/persons/new','/person-positions','/staff/hi
 def html_page(path):
     # Redirect only actual pages; files/JSON APIs remain 401 even with Accept: text/html.
     return path in HTML_PATHS or bool(re.fullmatch(
-        r'/persons/\d+/(?:edit|created)|/person_(?:detail|full_info)/\d+|/person_name/\d+/cases|/admin/(?:dictionaries|tcc)/\d+/edit|/admin/users/\d+',path))
+        r'/persons/\d+/(?:edit|created)|/person_(?:detail|full_info)/\d+|/person_name/\d+/cases|/admin/(?:dictionaries|tcc)/\d+/edit|/admin/users/\d+|/admin/reports/\d+/(?:create|edit)',path))
 
 
 

@@ -85,6 +85,7 @@ module.exports = async ({context, base}) => {
         await page.fill("#layout-name", "Оновлений макет");
         await save();
         assert.equal(await page.innerText("[data-layout] th"), "Оновлений макет");
+        await require("./report_screen.cjs")({page, context, base});
         assert.deepEqual(errors,[]);
         console.log("PASS reports: directory, preview, layouts, acting, three themes, mobile and desktop");
     } finally {

@@ -1,0 +1,127 @@
+body.ui-shell.report-shell {height:100dvh; overflow:hidden; display:flex; flex-direction:column}
+.report-shell > .ui-topbar {flex:none}
+.report-shell #app-workspace.report-workspace {
+    flex:1; min-height:0; max-width:none; padding:0; display:flex; flex-direction:column;
+}
+.rs-header, .rs-toolbar, .rs-mode, .rs-row, .rs-report-heading, .rs-bar, .rs-tools {
+    display:flex; align-items:center; gap:8px;
+}
+.rs-header {
+    flex:none; padding:10px var(--ui-page-gap); background:var(--color-surface);
+    border-bottom:1px solid var(--color-border); gap:14px;
+}
+.rs-header.rs-layout {background:var(--color-warning-bg); border-color:var(--color-warning)}
+.rs-header .rs-heading {min-width:0; flex:1}
+.rs-header .rs-heading h1 {font-size:18px; margin:0 0 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.rs-heading span, .rs-sub, #rs-preview small {color:var(--color-text-muted); font-size:12px}
+.rs-layout .rs-heading span {color:var(--color-warning)}
+.rs-header .btn {flex:none}
+#rs-message {padding:7px var(--ui-page-gap); background:var(--color-info-bg); color:var(--color-info)}
+#rs-message.rs-failure {background:var(--color-danger-bg); color:var(--color-danger)}
+#rs-message .btn {margin-left:12px}
+#rs-split {display:grid; grid-template-columns:calc(var(--rs-left, 50%) - 6px) 12px minmax(0, 1fr); flex:1; min-height:0; grid-template-rows:100%}
+#rs-editor, #rs-scroll {min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable}
+#rs-editor {padding:18px var(--ui-page-gap) 52px; container-type:inline-size}
+#rs-divider {cursor:col-resize; touch-action:none; display:grid; place-items:center; user-select:none;
+    background:var(--color-border); border-inline:1px solid var(--color-surface)}
+#rs-divider::before {content:""; width:4px; height:48px; background:var(--color-text-muted); border-radius:5px}
+#rs-divider:is(:hover,:focus-visible,.rs-dragging) {background:var(--color-selected); outline:2px solid var(--color-focus); outline-offset:-2px}
+.rs-mobile {display:none}
+.rs-mode, .rs-row, .rs-report-heading, .rs-toolbar, .rs-tools {flex-wrap:wrap}
+.rs-mode, .rs-report-heading, .rs-toolbar {justify-content:space-between}
+.rs-mode {margin-bottom:14px}
+.rs-mode > div, .rs-mobile {background:var(--color-border); padding:3px; border-radius:8px}
+.rs-mode button, .rs-mobile button {background:none; color:var(--color-text-muted); border:0; border-radius:6px; padding:7px 12px; font-size:13px; font-weight:600}
+.rs-mode button[aria-pressed=true], .rs-mobile button[aria-pressed=true] {color:var(--color-text); background:var(--color-surface); box-shadow:var(--shadow-card)}
+.rs-report-heading {margin:22px 0 10px}
+.rs-report-heading h2 {font-size:16px; margin:0; font-weight:700}
+.rs-report-heading .rs-sub {flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.rs-card {background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-card); margin-bottom:9px; box-shadow:var(--shadow-card); overflow-wrap:anywhere}
+.rs-card.rs-open {border-color:color-mix(in srgb,var(--color-primary) 48%,var(--color-border))}
+.rs-card.rs-over {box-shadow:0 -3px var(--color-focus)}
+.rs-bar {padding:0 10px; gap:2px}
+.rs-toggle, .rs-icon, .rs-grip {background:none; color:var(--color-text); border:0; border-radius:5px; padding:6px 8px; font:inherit}
+.rs-toggle {padding:12px 6px; display:grid; text-align:left; flex:1; min-width:0; gap:3px}
+.rs-toggle strong {display:flex; align-items:center; gap:8px}
+.rs-toggle strong::before {content:""; width:7px; height:7px; border-right:2px solid var(--color-text-muted); border-bottom:2px solid var(--color-text-muted); transform:rotate(-45deg)}
+.rs-open .rs-toggle strong::before {transform:rotate(45deg)}
+.rs-toggle .rs-sub {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.rs-icon, .rs-grip {font-size:17px; line-height:1.2; color:var(--color-text-muted)}
+.rs-grip {cursor:grab; user-select:none; padding:4px}
+.rs-icon:hover:not(:disabled), .rs-toggle:hover {background:var(--color-hover); color:var(--color-primary)}
+.rs-icon:disabled {opacity:.32}
+.rs-panel {padding:4px 16px 16px; display:grid; gap:12px; grid-template-columns:minmax(0,1fr)}
+.rs-panel label, .rs-panel legend, .rs-label {font-weight:600; font-size:13px}
+.rs-panel label {display:grid; gap:5px; min-width:0}
+.rs-panel .rs-check {display:flex; align-items:center; gap:6px; cursor:pointer}
+.rs-panel .rs-check input {margin:0; flex:none}
+.rs-sources {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+.rs-sources label {padding:10px; border:1px solid var(--color-border); border-radius:7px}
+.rs-sources label:has(:checked) {background:var(--color-selected); border-color:var(--color-focus)}
+.rs-row > .rs-grow {flex:1; min-width:0}
+.rs-row select, .rs-panel .form-control {min-width:0; width:100%}
+.rs-tools {gap:6px; margin:10px 0 18px}
+.rs-tools .btn {font-size:13px}
+.rs-notice {background:var(--color-selected); border-radius:7px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px}
+.rs-notice:empty {display:none}
+.rs-notice.rs-alert, #rs-errors {background:var(--color-warning-bg); color:var(--color-warning)}
+#rs-errors {padding:12px; max-height:180px; overflow:auto; border-radius:8px; margin-bottom:12px}
+#rs-errors button, .rs-results button {display:block; width:100%; text-align:left; padding:6px 8px; background:none; color:inherit; border:0; border-radius:4px}
+#rs-errors button:hover, .rs-results button:hover {background:var(--color-hover); color:var(--color-primary)}
+.rs-results, .rs-candidates {max-height:220px; overflow:auto}
+.rs-results:not(:empty) {border:1px solid var(--color-border); border-radius:6px; margin-top:5px; padding:5px}
+.rs-candidates label {padding:5px}
+.rs-field {border-top:1px solid var(--color-border); padding-top:10px; display:grid; gap:6px}
+.rs-field-line {display:grid; grid-template-columns:minmax(110px,1.2fr) 1fr 1fr auto; align-items:center; gap:6px}
+.rs-field-line .rs-icon {padding:5px}
+.rs-field-line select {min-width:0}
+.rs-field details, .rs-panel summary {font-size:12px; color:var(--color-text-muted)}
+.rs-panel summary {font-weight:600}
+.rs-panel details[open] > summary {margin-bottom:7px}
+.rs-body {white-space:pre-wrap; padding:12px; background:var(--color-surface-secondary); border-radius:6px}
+.rs-body mark {background:var(--color-selected); color:var(--color-text); padding:0 2px}
+@container (max-width:510px) {
+    .rs-field-line {grid-template-columns:1fr 1fr}
+    .rs-field-line > :last-child {grid-column:2; grid-row:1; text-align:right}
+    .rs-sources {grid-template-columns:1fr}
+    .rs-panel {padding-inline:10px}
+    .rs-bar {padding-inline:4px}
+    .rs-header .btn, .rs-mode button {padding-inline:6px}
+}
+#rs-preview {display:flex; flex-direction:column; min-height:0; min-width:0; background:color-mix(in srgb,var(--color-border) 70%,var(--color-background))}
+.rs-toolbar {padding:10px 16px}
+.rs-toolbar .btn, .rs-header .btn-outline-secondary {background:var(--color-surface); color:var(--color-text)}
+.rs-toolbar .btn[aria-pressed=true] {color:var(--color-primary); border-color:var(--color-primary)}
+#rs-preview small {text-align:center; padding:6px}
+#rs-scroll {flex:1; padding:2px 16px 18px}
+#rs-zoom {font-size:13px; min-width:44px; text-align:center}
+/* Word uses a multiple of single line spacing (~1.15em), here 0.9 × 1.15. */
+#rs-paper {box-sizing:border-box; width:210mm; min-height:297mm; padding:15mm 10mm 10mm 30mm; margin:auto;
+    color:#141414; background:white; box-shadow:var(--shadow-panel); font: bold 14pt/1.035 "Times New Roman","Liberation Serif",serif; overflow-wrap:anywhere}
+#rs-paper p {margin:0; font:inherit; white-space:pre-wrap; min-height:.9em}
+#rs-paper .ReportAddress {margin-left:105mm}
+#rs-paper .ReportBody {text-align:justify; text-indent:12.7mm; font-weight:400}
+#rs-paper .ReportTitle {font-size:16pt; text-align:center}
+#rs-paper .ReportPosition {margin-right:95mm}
+#rs-paper .ReportName {text-align:right}
+#rs-paper .ReportRankName {display:flex; justify-content:space-between; gap:3mm}
+#rs-paper .ReportRankName span:last-child {text-align:right}
+#rs-paper .ReportDate {font-weight:400}
+#rs-paper [data-target] {cursor:pointer}
+#rs-paper [data-target]:is(:hover,:focus-visible,.rs-highlight) p {background:#e8f1ff; box-shadow:0 0 0 1mm #e8f1ff; border-radius:1mm}
+#rs-paper .rs-missing {background:#ffe48c}
+#rs-paper .rs-placeholder {background:#f3f5f8; color:#526159; text-align:center; padding:3mm; font-weight:400}
+@media (max-width:900px) {
+    .rs-header {flex-wrap:wrap; gap:6px; padding:7px 10px}
+    .rs-header .rs-heading {flex-basis:100%; order:-1}
+    .rs-header .rs-heading h1 {font-size:16px}
+    .rs-header a:first-child {margin-right:auto}
+    .rs-mobile {display:flex; margin:6px 10px}
+    .rs-mobile button {flex:1}
+    #rs-split {display:flex}
+    #rs-divider, #rs-split[data-panel=editor] #rs-preview, #rs-split[data-panel=preview] #rs-editor {display:none}
+    #rs-editor, #rs-preview {flex:1}
+    #rs-editor {padding:8px 10px 40px; scrollbar-gutter:auto}
+    #rs-scroll {padding-inline:8px; scrollbar-gutter:auto}
+    .rs-toolbar {padding:6px 8px}
+}

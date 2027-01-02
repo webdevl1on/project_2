@@ -86,13 +86,25 @@ def _unique(obj, seen):
 
 
 def _validate_address(block):
-    _keys(block, BASE_KEYS | {"role", "office", "fields"})
+    keys = BASE_KEYS | {"role", "office", "fields"}
+    if "candidates" in block:
+        keys.add("candidates")
+        ids = block["candidates"]
+        if (
+            not isinstance(ids, list)
+            or len(ids) > 300
+            or any(type(i) is not int or not 0 < i <= 2147483647 for i in ids)
+            or len(ids) != len(set(ids))
+        ):
+            raise ChoiceError("Перевірте перелік посад для Т.в.о.")
+    _keys(block, keys)
     office = block["office"]
     _keys(office, {"source", "id"})
     if (
         office["source"] not in ("staff", "directory")
         or type(office["id"]) is not int
         or office["id"] <= 0
+        or (office["source"] == "staff" and office["id"] in block.get("candidates", []))
     ):
         raise ChoiceError("Перевірте посилання на посаду.")
     validate_role(block["role"])
@@ -225,7 +237,7 @@ def _body(block, remaining):
     return lines, count
 
 
-def _lines(block, author, addresses, remaining):
+def _lines(block, author, addresses, remaining, manual):
     kind = block["type"]
     if kind == "approval":
         _keys(block, BASE_KEYS)
@@ -244,12 +256,19 @@ def _lines(block, author, addresses, remaining):
         raise ChoiceError(f"У документі дозволено до {MAX_SLOTS} полів.")
     enabled = []
     for item in items:
-        _keys(item, FIELD_KEYS | {"enabled"})
+        keys = FIELD_KEYS | {"enabled"}
+        if isinstance(item, dict) and "manual" in item:
+            keys.add("manual")
+            if type(item["manual"]) is not bool:
+                raise ChoiceError("Перевірте джерело поля.")
+        _keys(item, keys)
         if type(item["enabled"]) is not bool:
             raise ChoiceError("Укажіть, чи поле увімкнене.")
         choice = _choice(item, role)
         if item["enabled"]:
             enabled.append(choice)
+            if item.get("manual") and manual is not None:
+                manual.add(choice.correction_key)
     if kind == "address":
         return [Line("ReportAddress", (field,)) for field in enabled], len(items)
     return _signature_lines(enabled), len(items)
@@ -285,7 +304,7 @@ def _with_spacing(blocks, previous):
     return result, previous
 
 
-def _plan(layout):
+def _plan(layout, manual=None):
     addresses = _index(layout)
     remaining = MAX_SLOTS
     previous = None
@@ -295,7 +314,9 @@ def _plan(layout):
         for index, block in enumerate(report["blocks"], 1):
             kind = block["type"]
             try:
-                lines, count = _lines(block, report["author"], addresses, remaining)
+                lines, count = _lines(
+                    block, report["author"], addresses, remaining, manual
+                )
             except ChoiceError as exc:
                 raise ChoiceError(
                     f"Рапорт №{number} · {LABELS[kind]} №{index} · {exc}"
@@ -310,6 +331,16 @@ def _plan(layout):
 def validate_layout(layout):
     """Raise ChoiceError on invalid input, without changing the JSON supplied by the caller."""
     _plan(layout)
+
+
+def report_choices(layout):
+    """Validated, enabled fields with signature roles already resolved."""
+    for _, blocks in _plan(layout):
+        for block in blocks:
+            for line in block.lines:
+                for fragment in line.fragments:
+                    if isinstance(fragment, Choice):
+                        yield fragment
 
 
 def _field_fragment(choice, slot, values, corrections):
@@ -337,10 +368,12 @@ def _field_fragment(choice, slot, values, corrections):
 def preview_report(layout, values, *, corrections=None):
     """Resolve all occurrences, including missing ones, without creating a Word package."""
     validate_values(values)
-    corrections = validate_corrections(corrections)
+    manual = set()
+    plan = _plan(layout, manual)
+    corrections = {**dict.fromkeys(manual, ""), **validate_corrections(corrections)}
     reports, errors = [], []
     slot_number = 0
-    for number, (report_id, blocks) in enumerate(_plan(layout), 1):
+    for number, (report_id, blocks) in enumerate(plan, 1):
         rendered = []
         block_number = 0
         for block in blocks:
